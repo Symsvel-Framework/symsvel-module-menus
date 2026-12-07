@@ -6,6 +6,12 @@ namespace SymSvel\Module\Menus;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use SymSvel\Module\Menus\Controller\BoMenusController;
+use SymSvel\Module\Menus\Controller\PublicMenusController;
+use SymSvel\Module\Menus\Navigation\ContentsPageLinks;
+use SymSvel\Module\Menus\Navigation\PublicPageLinks;
+use SymSvel\Module\Menus\Navigation\PublicMenuResolver;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Reference;
 use SymSvel\Module\Menus\Navigation\MenuProjection;
 use SymSvel\Module\Menus\Permission\MenusPermissionProvider;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -21,6 +27,11 @@ final class MenusBundle extends AbstractBundle
     {
         $builder->register(MenuRepository::class)->setAutowired(true);
         $builder->register(MenuProjection::class)->setAutowired(true);
+        $builder->register(ContentsPageLinks::class)
+            ->setArgument(0, new Reference('SymSvel\Module\Contents\Publication\ContentExposure', ContainerInterface::NULL_ON_INVALID_REFERENCE));
+        $builder->setAlias(PublicPageLinks::class, ContentsPageLinks::class);
+        $builder->register(PublicMenuResolver::class)->setAutowired(true);
+        $builder->register(PublicMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(MenusPermissionProvider::class)->addTag('symsvel.acls.permission_provider');
         $builder->register(BoMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(NavigationCatalogue::class)

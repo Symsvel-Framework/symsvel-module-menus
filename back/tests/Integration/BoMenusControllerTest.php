@@ -20,6 +20,12 @@ use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NavigationDefinitionProvider;
 use SymSvel\Module\Menus\Declaration\NavigationPlacement;
 use SymSvel\Module\Menus\Declaration\NavigationRoute;
+use SymSvel\Module\Menus\Declaration\NavigationBlock;
+use SymSvel\Module\Menus\Navigation\PublicMenuResolver;
+use SymSvel\Module\Menus\Navigation\PublicPageLinks;
+use SymSvel\Module\Menus\Navigation\ContentsPageLinks;
+use SymSvel\Module\Menus\Navigation\MenuProjection;
+use SymSvel\Module\Menus\Controller\PublicMenusController;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
@@ -39,6 +45,7 @@ final class BoMenusControllerTest extends TestCase
     private PlacementRepository $placements;
     private BoMenusController $controller;
     private array $grants = [];
+    private LanguageCatalog $languages;
 
     protected function setUp(): void
     {
@@ -47,6 +54,7 @@ final class BoMenusControllerTest extends TestCase
         $this->repository = new MenuRepository($this->connection);
         [$languages, , $this->languageDb] = $this->services();
         $languages->initializePrimary('fr');
+        $this->languages = $languages;
         $languages->update('en', false, true);
         $gate = $this->createStub(BoAccessGate::class);
         $gate->method('check')->willReturnCallback(fn (Request $request, string $resource, string $action) =>
@@ -106,6 +114,60 @@ final class BoMenusControllerTest extends TestCase
         $item['id'] = 2;
         self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 2, 'items' => [$item]]), $id)->getStatusCode());
         self::assertSame(1, $this->repository->find($id)['items'][0]['id']);
+    }
+
+    public function testPublicResolutionHidesPrivateRoutesAndOrphanPages(): void
+    {
+        $provider = new class implements NavigationDefinitionProvider {
+            public function definitions(): iterable
+            {
+                yield new NavigationPlacement('front', 'main', 'bo.menus.main');
+                yield new NavigationRoute('front', 'project.home', 'front.project.home', '/');
+                yield new NavigationRoute('front', 'project.private', 'front.project.private');
+                yield new NavigationRoute('app', 'project.other', 'app.project.other', '/other');
+                yield new NavigationBlock('front', 'project.block', 'front.project.block', [
+                    ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'project.home','labelKey'=>null],
+                    ['id'=>2,'parent'=>null,'position'=>1,'kind'=>'route','target'=>'project.private','labelKey'=>null],
+                ]);
+            }
+        };
+        $catalogue = new NavigationCatalogue([$provider]);
+        $placements = new PlacementRepository($this->connection, $catalogue);
+        $menu = $this->repository->create('front', 'public');
+        $page = str_repeat('a',32);
+        $missing = str_repeat('b',32);
+        $items = [];
+        foreach ([['route','project.private'],['route','project.home'],['module','project.block'],['page',$page],['page',$missing],['route','project.other'],['external','https://example.com']] as $i => [$kind,$target]) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>$kind,'target'=>$target,'labels'=>$kind==='external'?['en'=>'External']:[]];
+        }
+        $this->repository->replaceTree($menu,0,$items);
+        $links = new class($page) implements PublicPageLinks {
+            public function __construct(private string $id) {}
+            public function resolve(string $scope, string $locale, array $ids): array
+            {
+                return [$this->id=>['title'=>'Aide publiée','slug'=>'aide']];
+            }
+        };
+        $resolver = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),$links,$this->languages);
+        $controller = new PublicMenusController($resolver);
+        self::assertSame([], $resolver->resolve('front','fr','main'));
+        $placements->assign('front','main',$menu,0);
+        $response = $controller->placement('front','fr','main');
+        self::assertSame(200,$response->getStatusCode());
+        self::assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $data = json_decode($response->getContent(),true)['data'];
+        self::assertSame([2,3,4,7],array_column($data,'id'));
+        self::assertSame('/', $data[0]['href']);
+        self::assertSame([1],array_column($data[1]['block'],'id'));
+        self::assertSame('/pages/fr/aide',$data[2]['href']);
+        self::assertSame('Aide publiée',$data[2]['label']);
+        self::assertSame('External',$data[3]['label']);
+        self::assertStringNotContainsString($missing,$response->getContent());
+        self::assertSame(404,$controller->placement('front','en','main')->getStatusCode());
+        self::assertSame(404,$controller->placement('app','fr','main')->getStatusCode());
+        $without = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
+        self::assertSame([2,3,7],array_column($without->resolve('front','fr','main'),'id'));
+        self::assertCount(7,$this->repository->find($menu)['items']);
     }
 
     private static function request(array $data): Request
