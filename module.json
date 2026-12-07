@@ -1,7 +1,10 @@
 {
     "schema": 1,
     "name": "Menus",
-    "dependencies": {},
+    "dependencies": {
+        "acls": "*",
+        "languages": "*"
+    },
     "tables": [
         "symsvel_menus",
         "symsvel_menu_items",

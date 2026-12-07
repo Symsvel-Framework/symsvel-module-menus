@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace SymSvel\Module\Menus;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use SymSvel\Module\Menus\Controller\BoMenusController;
+use SymSvel\Module\Menus\Navigation\MenuProjection;
+use SymSvel\Module\Menus\Permission\MenusPermissionProvider;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
@@ -17,6 +20,9 @@ final class MenusBundle extends AbstractBundle
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->register(MenuRepository::class)->setAutowired(true);
+        $builder->register(MenuProjection::class)->setAutowired(true);
+        $builder->register(MenusPermissionProvider::class)->addTag('symsvel.acls.permission_provider');
+        $builder->register(BoMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(NavigationCatalogue::class)
             ->setArgument(0, new TaggedIteratorArgument('symsvel.menus.definition_provider'));
         $builder->register(PlacementRepository::class)->setAutowired(true);

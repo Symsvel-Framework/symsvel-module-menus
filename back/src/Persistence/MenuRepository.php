@@ -27,6 +27,27 @@ final class MenuRepository
         return $id;
     }
 
+    /** Bounded keyset listing, independent of the installed host set. */
+    public function list(?string $scope = null, ?string $after = null): array
+    {
+        if ($scope !== null && !in_array($scope, ['bo', 'app', 'front'], true)) {
+            throw new \InvalidArgumentException('menus.identity.invalid');
+        }
+        if ($after !== null) {
+            self::identity($after);
+        }
+        $query = $this->connection->createQueryBuilder()
+            ->select('id', 'menu_scope', 'menu_key', 'generation')->from('symsvel_menus')
+            ->orderBy('id', 'ASC')->setMaxResults(100);
+        if ($scope !== null) {
+            $query->andWhere('menu_scope = :scope')->setParameter('scope', $scope);
+        }
+        if ($after !== null) {
+            $query->andWhere('id > :after')->setParameter('after', $after);
+        }
+        return $query->executeQuery()->fetchAllAssociative();
+    }
+
     /** Single-statement snapshot so generation and entries cannot describe different writes. */
     public function find(string $id): ?array
     {
