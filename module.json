@@ -4,7 +4,8 @@
     "dependencies": {},
     "tables": [
         "symsvel_menus",
-        "symsvel_menu_items"
+        "symsvel_menu_items",
+        "symsvel_menu_placements"
     ],
     "components": {
         "back": "back",
@@ -20,6 +21,7 @@
     "extensions": [],
     "manualTables": [
         "symsvel_menus",
-        "symsvel_menu_items"
+        "symsvel_menu_items",
+        "symsvel_menu_placements"
     ]
 }

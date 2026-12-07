@@ -7,6 +7,7 @@ namespace SymSvel\Module\Menus\Tests\Integration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use DoctrineMigrations\Version20261207141100;
+use DoctrineMigrations\Version20261207141200;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
@@ -104,6 +105,7 @@ final class MenuRepositoryTest extends TestCase
         $manager = $this->connection->createSchemaManager();
         $from = $manager->introspectSchema();
         $to = clone $from;
+        (new Version20261207141200($this->connection, new NullLogger()))->down($to);
         (new Version20261207141100($this->connection, new NullLogger()))->down($to);
         foreach ($this->connection->getDatabasePlatform()->getAlterSchemaSQL($manager->createComparator()->compareSchemas($from, $to)) as $sql) {
             $this->connection->executeStatement($sql);

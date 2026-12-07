@@ -9,6 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use DoctrineMigrations\Version20261207141100;
+use DoctrineMigrations\Version20261207141200;
 use Psr\Log\NullLogger;
 
 /** Only test-owned SQLite or explicitly dedicated, local CI databases. */
@@ -58,8 +59,10 @@ final class DatabaseFixture
     public static function migrate(Connection $connection): void
     {
         require_once dirname(__DIR__, 3).'/Migration/Version20261207141100.php';
+        require_once dirname(__DIR__, 3).'/Migration/Version20261207141200.php';
         $schema = new Schema();
         (new Version20261207141100($connection, new NullLogger()))->up($schema);
+        (new Version20261207141200($connection, new NullLogger()))->up($schema);
         foreach ($schema->toSql($connection->getDatabasePlatform()) as $sql) {
             $connection->executeStatement($sql);
         }
@@ -72,7 +75,7 @@ final class DatabaseFixture
                 $connection->rollBack();
             }
             $schema = $connection->createSchemaManager();
-            foreach (['symsvel_menu_items', 'symsvel_menus'] as $table) {
+            foreach (['symsvel_menu_placements', 'symsvel_menu_items', 'symsvel_menus'] as $table) {
                 if ($schema->tablesExist([$table])) {
                     $schema->dropTable($table);
                 }
