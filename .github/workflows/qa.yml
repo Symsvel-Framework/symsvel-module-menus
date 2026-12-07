@@ -103,3 +103,39 @@ jobs:
         working-directory: assembled
         env:
           PUBLIC_API_URL: https://api.example.test
+
+  public-svelte-integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [app, front]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-${{ matrix.scope }}
+          ref: dev
+          path: assembled
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: assembled/package-lock.json
+      - run: node --test tests/svelte/public-tree.test.mjs
+      - name: Assemble public menu and fixture route
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          mkdir -p assembled/src/lib/modules/menus assembled/src/lib/translations/menus assembled/src/routes/menu-qualification
+          cp "$SCOPE"/src/lib/modules/menus/* assembled/src/lib/modules/menus/
+          cp "$SCOPE"/src/lib/translations/*.ts assembled/src/lib/translations/menus/
+          printf '<script lang="ts">import MenuOutlet from "#lib/modules/menus/MenuOutlet.svelte";</script>\n<MenuOutlet locale="en" placement="main" />\n' > assembled/src/routes/menu-qualification/+page.svelte
+      - run: npm ci --no-audit --no-fund
+        working-directory: assembled
+      - run: npm run check
+        working-directory: assembled
+      - run: npm run build
+        working-directory: assembled
+        env:
+          PUBLIC_API_URL: https://api.example.test
