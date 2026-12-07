@@ -25,3 +25,9 @@ test('App and Front share exact public tree implementation and FR/EN navigation 
     assert.ok(JSON.parse(source.slice(15,-10)).navigation);
   }
 });
+
+test('BO host probe intersection hides routes absent from the current host and entire empty blocks',()=>{
+  const data=[node(1,null,'route','Allowed','/allowed'),node(2,null,'route','Denied','/denied'),node(3,null,'module','Block',null,[node(1,null,'route','Hidden','/denied')])];
+  assert.deepEqual(renderTree(data,()=>null,32,href=>href==='/allowed').map(n=>n.id),[1]);
+  assert.equal(readFileSync(new URL('../../bo/src/lib/modules/menus/public-tree.ts',import.meta.url),'utf8'),readFileSync(new URL('../../front/src/lib/modules/menus/public-tree.ts',import.meta.url),'utf8'));
+});

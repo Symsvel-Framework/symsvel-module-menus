@@ -170,6 +170,83 @@ final class BoMenusControllerTest extends TestCase
         self::assertCount(7,$this->repository->find($menu)['items']);
     }
 
+    public function testAuthenticatedNavigationUsesIdentityAndNativePermissionsWithoutMenusManagementGrant(): void
+    {
+        $contract = getenv('SYMSVEL_AUTH_CONTRACT_DIR');
+        if (!interface_exists(\SymSvel\Module\Auth\Identity\RequestPrincipalResolver::class) && is_string($contract) && $contract !== '') {
+            require_once $contract.'/Token/TokenSubject.php';
+            require_once $contract.'/Identity/RequestPrincipalResolver.php';
+        }
+        if (!interface_exists(\SymSvel\Module\Auth\Identity\RequestPrincipalResolver::class)) {
+            self::markTestSkipped('Auth request contract is not installed.');
+        }
+        $provider = new class implements NavigationDefinitionProvider {
+            public function definitions(): iterable
+            {
+                yield new NavigationPlacement('bo','sidebar','bo.menus.sidebar');
+                yield new NavigationPlacement('app','sidebar','bo.menus.sidebar');
+                yield new NavigationRoute('bo','project.allowed','bo.project.allowed',authenticatedPath:'/allowed',boResource:'project',boAction:'list');
+                yield new NavigationRoute('bo','project.denied','bo.project.denied',authenticatedPath:'/denied',boResource:'project',boAction:'edit');
+                yield new NavigationRoute('app','project.account','app.project.account',authenticatedPath:'/account');
+                yield new NavigationRoute('app','project.public','app.project.public','/public');
+                yield new NavigationRoute('app','project.undeclared','app.project.undeclared');
+                yield new NavigationBlock('bo','project.block','bo.project.block',[
+                    ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'project.allowed','labelKey'=>null],
+                    ['id'=>2,'parent'=>null,'position'=>1,'kind'=>'route','target'=>'project.denied','labelKey'=>null],
+                ]);
+            }
+        };
+        $catalogue = new NavigationCatalogue([$provider]);
+        $placements = new PlacementRepository($this->connection,$catalogue);
+        $gate = $this->createStub(BoAccessGate::class);
+        $gate->method('check')->willReturnCallback(static fn (Request $request,string $resource,string $action) =>
+            $resource==='project' && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
+        $identity = new class implements \SymSvel\Module\Auth\Identity\RequestPrincipalResolver {
+            public function resolveRequest(Request $request,string $context,\DateTimeImmutable $now): ?\SymSvel\Module\Auth\Token\TokenSubject
+            {
+                return $request->headers->get('X-Test-Context') === $context
+                    ? new \SymSvel\Module\Auth\Token\TokenSubject($context,7) : null;
+            }
+        };
+        $presentation = new \SymSvel\Module\Menus\Navigation\ResolvedMenuPresentation($catalogue,new MenuProjection($catalogue),new ContentsPageLinks());
+        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate);
+        $api = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver,$identity);
+        $request = Request::create('/');
+        self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
+        $request->headers->set('X-Test-Context','bo');
+        self::assertSame(401,$api->app($request,'fr','sidebar')->getStatusCode());
+        self::assertSame(['configured'=>false,'items'=>[]],json_decode($api->bo($request,'fr','sidebar')->getContent(),true)['data']);
+        $id = $this->repository->create('bo','runtime');
+        $items = [];
+        foreach ([['route','project.allowed'],['route','project.denied'],['module','project.block'],['page',str_repeat('a',32)]] as $i => [$kind,$target]) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>$kind,'target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($id,0,$items);
+        $placements->assign('bo','sidebar',$id,0);
+        $response = $api->bo($request,'fr','sidebar');
+        self::assertSame(200,$response->getStatusCode());
+        self::assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $data = json_decode($response->getContent(),true)['data'];
+        self::assertTrue($data['configured']);
+        self::assertSame([1,3],array_column($data['items'],'id'));
+        self::assertSame(['/allowed'],array_column($data['items'][1]['block'],'href'));
+        self::assertStringNotContainsString('project.denied',$response->getContent());
+        $app = $this->repository->create('app','runtime');
+        $items = [];
+        foreach (['project.account','project.public','project.undeclared'] as $i=>$target) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>'route','target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($app,0,$items);
+        $placements->assign('app','sidebar',$app,0);
+        $request->headers->set('X-Test-Context','app');
+        self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
+        self::assertSame(['/account','/public'],array_column(json_decode($api->app($request,'fr','sidebar')->getContent(),true)['data']['items'],'href'));
+        $public = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
+        self::assertSame(['/public'],array_column($public->resolve('app','fr','sidebar'),'href'));
+        $without = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver);
+        self::assertSame(503,$without->app($request,'fr','sidebar')->getStatusCode());
+    }
+
     private static function request(array $data): Request
     {
         return Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data, JSON_THROW_ON_ERROR));

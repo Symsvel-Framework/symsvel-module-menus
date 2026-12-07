@@ -9,6 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-auth
+          ref: 1660aab99c5227440d06f97ef2d72d856db8f868
+          path: auth-contract
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -16,6 +21,8 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: composer qa
+        env:
+          SYMSVEL_AUTH_CONTRACT_DIR: ${{ github.workspace }}/auth-contract/back/src
 
   database-matrix:
     runs-on: ubuntu-24.04
@@ -61,6 +68,11 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-auth
+          ref: 1660aab99c5227440d06f97ef2d72d856db8f868
+          path: auth-contract
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -69,6 +81,7 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - name: Execute real database integration suite
         env:
+          SYMSVEL_AUTH_CONTRACT_DIR: ${{ github.workspace }}/auth-contract/back/src
           SYMSVEL_MENUS_TEST_ENGINE: ${{ matrix.engine }}
           SYMSVEL_MENUS_TEST_PASSWORD: symsvel_ci_only
         run: vendor/bin/phpunit -c back/phpunit.xml.dist --testsuite Integration
@@ -87,11 +100,13 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled/package-lock.json
-      - run: node --test tests/svelte/tree-editor.test.mjs
+      - run: node --test tests/svelte/tree-editor.test.mjs tests/svelte/public-tree.test.mjs
       - name: Assemble BO sources using native module paths
         run: |
           mkdir -p assembled/src/lib/modules/menus/routes assembled/src/lib/translations/menus assembled/src/routes/menus
-          cp bo/src/lib/modules/menus/*.ts assembled/src/lib/modules/menus/
+          cp bo/src/lib/modules/menus/*.ts bo/src/lib/modules/menus/*.svelte assembled/src/lib/modules/menus/
+          mkdir -p assembled/src/routes/menu-qualification
+          printf '<script lang="ts">import Outlet from "#lib/modules/menus/AuthenticatedMenuOutlet.svelte";</script>\n<Outlet locale="en" placement="sidebar" actorId={1} allowedPaths={[]} />\n' > assembled/src/routes/menu-qualification/+page.svelte
           cp bo/src/lib/translations/*.ts assembled/src/lib/translations/menus/
           cp -R bo/src/routes/menus assembled/src/lib/modules/menus/routes/
           printf '<script lang="ts">import Page from "#lib/modules/menus/routes/menus/+page.svelte";</script>\n<Page />\n' > assembled/src/routes/menus/+page.svelte
@@ -130,6 +145,10 @@ jobs:
           mkdir -p assembled/src/lib/modules/menus assembled/src/lib/translations/menus assembled/src/routes/menu-qualification
           cp "$SCOPE"/src/lib/modules/menus/* assembled/src/lib/modules/menus/
           cp "$SCOPE"/src/lib/translations/*.ts assembled/src/lib/translations/menus/
+          if [ "$SCOPE" = app ]; then
+            mkdir -p assembled/src/routes/menu-auth-qualification
+            printf '<script lang="ts">import Outlet from "#lib/modules/menus/AuthenticatedMenuOutlet.svelte";</script>\n<Outlet locale="en" placement="sidebar" actorId={1} />\n' > assembled/src/routes/menu-auth-qualification/+page.svelte
+          fi
           printf '<script lang="ts">import MenuOutlet from "#lib/modules/menus/MenuOutlet.svelte";</script>\n<MenuOutlet locale="en" placement="main" />\n' > assembled/src/routes/menu-qualification/+page.svelte
       - run: npm ci --no-audit --no-fund
         working-directory: assembled

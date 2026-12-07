@@ -68,5 +68,6 @@ export default {
   "dropAfter": "Après",
   "dropInside": "Dans cette entrée",
   "dropRoot": "À la fin de la racine",
-  "dragCancel": "Annuler le déplacement"
+  "dragCancel": "Annuler le déplacement",
+  "navigation": "Navigation"
 } as const;

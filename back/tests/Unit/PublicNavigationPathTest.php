@@ -26,6 +26,21 @@ final class PublicNavigationPathTest extends TestCase
         yield ['front','https://example.com'];
         yield ['bo','/admins'];
     }
+    public function testAuthenticatedRouteRequiresExplicitBoAclAndCannotBeFront(): void
+    {
+        self::assertSame('/admins',(new NavigationRoute('bo','project.admins','bo.project.admins',authenticatedPath:'/admins',boResource:'admins',boAction:'list'))->authenticatedPath);
+        foreach ([
+            ['bo','/admins',null,null],['bo','//evil.test','admins','list'],['front','/private',null,null],['app','/private','admins','list'],
+        ] as [$scope,$path,$resource,$action]) {
+            try {
+                new NavigationRoute($scope,'project.test',$scope.'.project.test',authenticatedPath:$path,boResource:$resource,boAction:$action);
+                self::fail('Unsafe declaration accepted.');
+            } catch (\InvalidArgumentException) {
+                self::assertTrue(true);
+            }
+        }
+    }
+
     public function testPublicOptInIsExplicit(): void
     {
         self::assertNull((new NavigationRoute('front','project.test','front.project.test'))->publicPath);

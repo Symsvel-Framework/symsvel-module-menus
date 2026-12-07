@@ -7,6 +7,9 @@ namespace SymSvel\Module\Menus;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use SymSvel\Module\Menus\Controller\BoMenusController;
 use SymSvel\Module\Menus\Controller\PublicMenusController;
+use SymSvel\Module\Menus\Controller\AuthenticatedMenusController;
+use SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver;
+use SymSvel\Module\Menus\Navigation\ResolvedMenuPresentation;
 use SymSvel\Module\Menus\Navigation\ContentsPageLinks;
 use SymSvel\Module\Menus\Navigation\PublicPageLinks;
 use SymSvel\Module\Menus\Navigation\PublicMenuResolver;
@@ -31,6 +34,11 @@ final class MenusBundle extends AbstractBundle
             ->setArgument(0, new Reference('SymSvel\Module\Contents\Publication\ContentExposure', ContainerInterface::NULL_ON_INVALID_REFERENCE));
         $builder->setAlias(PublicPageLinks::class, ContentsPageLinks::class);
         $builder->register(PublicMenuResolver::class)->setAutowired(true);
+        $builder->register(ResolvedMenuPresentation::class)->setAutowired(true);
+        $builder->register(AuthenticatedMenuResolver::class)->setAutowired(true);
+        $builder->register(AuthenticatedMenusController::class)->setAutowired(true)
+            ->setArgument('$identity',new Reference('SymSvel\Module\Auth\Identity\RequestPrincipalResolver',ContainerInterface::NULL_ON_INVALID_REFERENCE))
+            ->addTag('controller.service_arguments');
         $builder->register(PublicMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(MenusPermissionProvider::class)->addTag('symsvel.acls.permission_provider');
         $builder->register(BoMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');

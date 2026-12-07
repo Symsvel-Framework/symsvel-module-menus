@@ -14,7 +14,7 @@ export function safeHref(value:unknown, external:boolean):string|null {
 }
 
 /** Build only bounded, validated navigation nodes; translation remains host-owned. */
-export function renderTree(raw:unknown, translate:(key:string)=>string|null, maxDepth=32):RenderNode[] {
+export function renderTree(raw:unknown, translate:(key:string)=>string|null, maxDepth=32, routeAllowed:(href:string)=>boolean=()=>true):RenderNode[] {
   if(!Array.isArray(raw)||raw.length>1000||maxDepth<1)return [];
   const groups=new Map<number|null,WireNode[]>(), ids=new Set<number>();
   for(const node of raw as WireNode[]){
@@ -36,13 +36,14 @@ export function renderTree(raw:unknown, translate:(key:string)=>string|null, max
       const label=typeof node.label==='string'&&node.label.trim()?node.label:typeof node.labelKey==='string'?translate(node.labelKey):null;
       if(!label||!label.trim())continue;
       if(node.kind==='module'){
-        const children=renderTree(node.block,translate,maxDepth-depth);
+        const children=renderTree(node.block,translate,maxDepth-depth,routeAllowed);
         if(children.length)result.push({id:node.id,kind:node.kind,label,href:null,children});
         continue;
       }
       const children=visit(node.id,depth+1);
       const href=node.kind==='group'?null:safeHref(node.href,node.kind==='external');
       if(node.kind==='group'?!children.some(child=>child.kind!=='separator'):href===null)continue;
+      if(node.kind==='route' && href!==null && !routeAllowed(href))continue;
       result.push({id:node.id,kind:node.kind,label,href,children});
     }
     // Trim decorative separators at the edges and collapse duplicates.
