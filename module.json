@@ -2,7 +2,10 @@
     "schema": 1,
     "name": "Menus",
     "dependencies": {},
-    "tables": [],
+    "tables": [
+        "symsvel_menus",
+        "symsvel_menu_items"
+    ],
     "components": {
         "back": "back",
         "bo": "bo",
@@ -14,5 +17,9 @@
         "admin": "docs/admin",
         "user": "docs/user"
     },
-    "extensions": []
+    "extensions": [],
+    "manualTables": [
+        "symsvel_menus",
+        "symsvel_menu_items"
+    ]
 }
