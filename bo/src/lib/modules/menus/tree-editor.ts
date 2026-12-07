@@ -66,3 +66,30 @@ export function append(items:readonly Item[], kind:Kind, target:string|null, lab
   // Reuse of removed ids is local to the unsaved tree; persisted generation guards replacement.
   return normalize([...items,{id,parent:null,position:items.length+1000,kind,target,labels}]);
 }
+
+export type DropPosition = 'before' | 'after' | 'inside' | 'root';
+
+export function canDrop(items:readonly Item[], id:number, target:number|null, mode:DropPosition):boolean {
+  if(!items.some(item=>item.id===id)) return false;
+  if(mode==='root')return target===null;
+  if(target===null||descendants(items,id).has(target))return false;
+  const anchor=items.find(item=>item.id===target);
+  if(!anchor)return false;
+  if(mode==='inside')return anchor.kind!=='module'&&anchor.kind!=='separator';
+  return mode==='before'||mode==='after';
+}
+
+/** Move a whole branch into a sibling position; never move its descendants independently. */
+export function dropBranch(items:readonly Item[],id:number,target:number|null,mode:DropPosition):Item[]{
+  if(!canDrop(items,id,target,mode))return normalize(items);
+  const source=items.find(item=>item.id===id)!;
+  const anchor=items.find(item=>item.id===target);
+  const parent=mode==='root'?null:mode==='inside'?target:anchor!.parent;
+  const siblings=ordered(items).filter(item=>item.parent===parent&&item.id!==id);
+  const index=mode==='before'?siblings.findIndex(item=>item.id===target):
+    mode==='after'?siblings.findIndex(item=>item.id===target)+1:siblings.length;
+  siblings.splice(index,0,{...source,parent});
+  const positions=new Map(siblings.map((item,position)=>[item.id,position]));
+  return normalize(items.map(item=>positions.has(item.id)
+    ? {...item,parent,position:positions.get(item.id)!}:item));
+}

@@ -5,7 +5,7 @@
   import Button from '../../../../components/Button.svelte';
   import Alert from '../../../../components/Alert.svelte';
   import { scopes, label, definitionLabel, errorKey, type Scope, type MenuRow, type MenuDetail, type Definitions, type Language, type Page, type Placement } from '../../presentation';
-  import { kinds, normalize, parents, depth, move, reparent, remove, append, type Item, type Kind } from '../../tree-editor';
+  import { kinds, normalize, parents, depth, move, reparent, remove, append, canDrop, dropBranch, type DropPosition, type Item, type Kind } from '../../tree-editor';
 
   let rows=$state<MenuRow[]>([]);
   let detail=$state<MenuDetail|null>(null);
@@ -25,6 +25,8 @@
   let busy=$state(false);
   let error=$state('');
   let notice=$state(false);
+  let dragging=$state<number|null>(null);
+  const dropModes = [['before','dropBefore'],['after','dropAfter'],['inside','dropInside']] as const;
   const t=$derived((key:string)=>label($uiLanguage,key));
   const dirty=$derived(JSON.stringify(items)!==baseline && detail!==null);
   const availableTargets=$derived(kind==='route' ? definitions.routes.filter(value=>value.scope===detail?.scope) : definitions.blocks.filter(value=>value.scope===detail?.scope));
@@ -32,6 +34,7 @@
 
   async function run(operation:()=>Promise<void>) {
     if(busy)return;
+    dragging=null;
     busy=true; error=''; notice=false;
     try{await operation();}catch(cause){error=errorKey(cause);}finally{busy=false;}
   }
@@ -69,6 +72,25 @@
     if(!detail)return;
     await boApi(`/apibo/menus/placements/${placement.scope}/${encodeURIComponent(placement.key)}`,{method:'PUT',body:JSON.stringify({generation:placement.assignment.generation,menu_id:clear?null:detail.id})});
     await loadDefinitions(); notice=true;
+  }
+  function beginDrag(event:DragEvent,id:number) {
+    if(busy||!event.dataTransfer){event.preventDefault();return;}
+    dragging=id;
+    event.dataTransfer.effectAllowed='move';
+    // No target or label from external drag data is ever trusted.
+    event.dataTransfer.setData('text/plain',String(id));
+  }
+  function allowDrop(event:DragEvent,target:number|null,mode:DropPosition) {
+    if(!busy&&dragging!==null&&canDrop(items,dragging,target,mode)){
+      event.preventDefault();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+    }
+  }
+  function applyDrop(event:DragEvent,target:number|null,mode:DropPosition) {
+    if(busy||dragging===null||!canDrop(items,dragging,target,mode))return;
+    event.preventDefault();
+    items=dropBranch(items,dragging,target,mode);
+    dragging=null;
   }
   function display(item:Item) {
     return item.labels[locale] || item.labels.en || item.target || t('kinds.'+item.kind);
@@ -122,9 +144,18 @@
     <section class="panel">
       <div class="actions"><Button variant="secondary" disabled={busy||dirty} onclick={()=>run(async()=>{detail=null;items=[];baseline='';await list();})}>{t('back')}</Button><strong>{t('scopes.'+detail.scope)} · {detail.key}</strong></div>
       <label>{t('locale')} <select bind:value={locale} disabled={busy}>{#each languages as language (language.iso_code)}<option value={language.iso_code}>{language.name}</option>{/each}</select></label>
+      <small>{t('dragHint')}</small>
+      {#if dragging!==null}
+        <div class="actions">
+          <button type="button" class="drop-target" ondragover={event=>allowDrop(event,null,'root')} ondrop={event=>applyDrop(event,null,'root')} onclick={()=>{if(dragging!==null)items=dropBranch(items,dragging,null,'root');dragging=null;}}>{t('dropRoot')}</button>
+          <button type="button" onclick={()=>dragging=null}>{t('dragCancel')}</button>
+        </div>
+      {/if}
       {#each items as item (item.id)}
         <div class="tree-row" style:margin-left={Math.min(depth(items,item.id),8)*14+'px'}>
-          <div class="actions"><strong>{display(item)}</strong><small>{t('kinds.'+item.kind)}</small>
+          <div class="actions">
+            <button type="button" draggable={!busy} disabled={busy} aria-label={t('drag')+' : '+display(item)} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={()=>dragging=null} onclick={()=>dragging=dragging===item.id?null:item.id}>↕</button>
+            <strong>{display(item)}</strong><small>{t('kinds.'+item.kind)}</small>
             <Button variant="secondary" disabled={busy} onclick={()=>items=move(items,item.id,-1)}>{t('up')}</Button>
             <Button variant="secondary" disabled={busy} onclick={()=>items=move(items,item.id,1)}>{t('down')}</Button>
             <Button variant="secondary" disabled={busy} onclick={()=>items=remove(items,item.id)}>{t('remove')}</Button>
@@ -136,6 +167,15 @@
             </select></label>
             {#if item.kind!=='separator'}<label>{t('label')} <input value={item.labels[locale]??''} maxlength="255" disabled={busy||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
           </div>
+          {#if dragging!==null}
+            <div class="actions">
+              {#each dropModes as [mode, text]}
+                {#if canDrop(items,dragging,item.id,mode)}
+                  <button type="button" class="drop-target" aria-label={t(text)+' : '+display(item)} ondragover={event=>allowDrop(event,item.id,mode)} ondrop={event=>applyDrop(event,item.id,mode)} onclick={()=>{if(dragging!==null)items=dropBranch(items,dragging,item.id,mode);dragging=null;}}>{t(text)}</button>
+                {/if}
+              {/each}
+            </div>
+          {/if}
           {#if item.kind==='module'}<small>{t('blockHint')}</small>{/if}
           {#if (item.kind==='module'&&!definitions.blocks.some(value=>value.scope===detail?.scope&&value.key===item.target))||(item.kind==='route'&&!definitions.routes.some(value=>value.scope===detail?.scope&&value.key===item.target))}
             <small>{t('missing')}</small>
@@ -181,6 +221,7 @@
   .panel { display:grid; gap:1rem; padding:1.25rem; border:1px solid var(--bo-border); border-radius:14px; background:var(--bo-surface); }
   .actions,.entry { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem; }
   .entry { justify-content:space-between; border-top:1px solid var(--bo-border); padding-top:0.75rem; }
+  .drop-target { border:1px dashed currentColor; padding:0.4rem; border-radius:6px; }
   .tree-row { display:grid; gap:0.5rem; border:1px solid var(--bo-border); padding:0.75rem; border-radius:8px; overflow-wrap:anywhere; }
   label { display:grid; gap:0.3rem; }
   input,select { padding:0.5rem; border:1px solid var(--bo-border); border-radius:6px; background:var(--bo-surface); color:var(--bo-text); min-width:0; max-width:100%; }

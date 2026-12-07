@@ -57,3 +57,9 @@ EN: App/Front supply MenuOutlet.svelte, mounted by the host in a declared placem
 FR : les liens internes validés sont résolus par `$app/paths.resolve`, comme dans les hôtes SvelteKit 3 ; les liens externes ne passent pas par ce résolveur. La CI assemble les deux hôtes pour contrôler la compatibilité.
 
 EN: validated internal links use `$app/paths.resolve`, as in the SvelteKit 3 hosts; external links bypass this resolver. CI assembles both hosts to check compatibility.
+
+## Déplacement de branches / Branch movement
+
+FR : l'éditeur BO propose une poignée de glisser-déposer native, ainsi que son activation au clavier. Les zones explicites avant, après, dans une entrée ou en fin de racine déplacent la branche entière ; aucun descendant n'est détaché. Les cycles, cibles absentes et imbrications dans les blocs modulaires ou séparateurs sont refusés. Les contrôles montée/descente et parent restent disponibles ; les modifications demeurent locales jusqu'à la sauvegarde CAS. Les données de drag externes ne sont pas utilisées. Tests Node des invariants et compilation BO ; CT souris/clavier requis.
+
+EN: BO editor provides a native drag handle and keyboard activation. Explicit before, after, inside and end-of-root targets move the whole branch without detaching descendants. Cycles, missing anchors and nesting inside module blocks or separators are refused. Up/down and parent controls remain available; changes stay local until CAS save. External drag payloads are not used. Node invariant tests and BO compilation; pointer/keyboard CT required.

@@ -61,5 +61,12 @@ export default {
     "bo": "BO",
     "app": "App",
     "front": "Front"
-  }
+  },
+  "drag": "Move this branch",
+  "dragHint": "Drop a branch before, after or inside an entry. Buttons and the parent selector remain available.",
+  "dropBefore": "Before",
+  "dropAfter": "After",
+  "dropInside": "Inside this entry",
+  "dropRoot": "At the end of the root",
+  "dragCancel": "Cancel move"
 } as const;

@@ -61,5 +61,12 @@ export default {
     "bo": "BO",
     "app": "App",
     "front": "Front"
-  }
+  },
+  "drag": "Déplacer cette branche",
+  "dragHint": "Déposez une branche avant, après ou dans une entrée. Les boutons et le sélecteur de parent restent disponibles.",
+  "dropBefore": "Avant",
+  "dropAfter": "Après",
+  "dropInside": "Dans cette entrée",
+  "dropRoot": "À la fin de la racine",
+  "dragCancel": "Annuler le déplacement"
 } as const;
