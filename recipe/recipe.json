@@ -1,0 +1,30 @@
+{
+    "manifests": {
+        "symsvel-framework/module-menus": {
+            "manifest": {
+                "bundles": {
+                    "SymSvel\\Module\\Menus\\MenusBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config/": "%CONFIG_DIR%/"
+                }
+            },
+            "files": {
+                "config/routes/menus.yaml": {
+                    "contents": [
+                        "menus:",
+                        "    resource:",
+                        "        path: '../../vendor/symsvel-framework/module-menus/back/src/Controller/'",
+                        "        namespace: SymSvel\\Module\\Menus\\Controller",
+                        "    type: attribute",
+                        ""
+                    ],
+                    "executable": false
+                }
+            },
+            "ref": "REPLACE_WITH_RECIPE_COMMIT_SHA"
+        }
+    }
+}
