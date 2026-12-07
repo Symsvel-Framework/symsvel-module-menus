@@ -28,7 +28,7 @@ final class Version20261207141100 extends AbstractMigration
         $entry->addColumn('target', 'string', ['length' => 2048, 'notnull' => false]);
         $entry->addColumn('labels', 'text');
         $entry->setPrimaryKey(['menu_id', 'item_id']);
-        $entry->addForeignKeyConstraint($menu, ['menu_id'], ['id'], [], 'fk_menu_item_menu');
+        $entry->addForeignKeyConstraint('symsvel_menus', ['menu_id'], ['id'], [], 'fk_menu_item_menu');
     }
 
     public function down(Schema $schema): void
