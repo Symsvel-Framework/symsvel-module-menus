@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { base } from '$app/paths';
+  import { resolve } from '$app/paths';
+  import type { Path } from '$app/types';
   import { generatedTranslation } from '../../i18n/generated-translations';
   import { fetchMenu } from './public-menu';
   import { renderTree, type RenderNode } from './public-tree';
@@ -26,7 +27,7 @@
       {:else}
         <li>
           {#if item.href}
-            <a href={item.kind==='external'?item.href:base+item.href}>{item.label}</a>
+            <a href={item.kind==='external'?item.href:resolve(item.href as Path)}>{item.label}</a>
           {:else}
             <span>{item.label}</span>
           {/if}
