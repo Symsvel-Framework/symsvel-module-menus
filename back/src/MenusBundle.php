@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\Menus;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use SymSvel\Module\Menus\Declaration\NativeShellNavigationProvider;
 use SymSvel\Module\Menus\Controller\BoMenusController;
 use SymSvel\Module\Menus\Controller\PublicMenusController;
 use SymSvel\Module\Menus\Controller\AuthenticatedMenusController;
@@ -42,6 +43,9 @@ final class MenusBundle extends AbstractBundle
         $builder->register(PublicMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(MenusPermissionProvider::class)->addTag('symsvel.acls.permission_provider');
         $builder->register(BoMenusController::class)->setAutowired(true)->addTag('controller.service_arguments');
+        $builder->register(NativeShellNavigationProvider::class)
+            ->setArgument('$bundles', '%kernel.bundles%')
+            ->addTag('symsvel.menus.definition_provider');
         $builder->register(NavigationCatalogue::class)
             ->setArgument(0, new TaggedIteratorArgument('symsvel.menus.definition_provider'));
         $builder->register(PlacementRepository::class)->setAutowired(true);

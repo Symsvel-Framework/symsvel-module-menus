@@ -1,3 +1,8 @@
 export default {
-  "navigation": "Navigation"
+  "navigation": "Navigation",
+  "routes": {
+    "home": "Home",
+    "privacy": "Privacy policy",
+    "dashboard": "Dashboard"
+  }
 } as const;

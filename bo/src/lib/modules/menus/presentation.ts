@@ -8,7 +8,7 @@ export const scopes = ['bo','app','front'] as const;
 export type Scope = typeof scopes[number];
 export type MenuRow = {id:string; menu_scope:Scope; menu_key:string; generation:number};
 export type MenuDetail = {id:string; scope:Scope; key:string; generation:number; items:Item[]};
-export type Definition = {scope:Scope; key:string; labelKey:string};
+export type Definition = {scope:Scope; key:string; labelKey:string;adminLabelKey?:string|null};
 export type Placement = Definition & {assignment:{menu_id:string|null; generation:number}};
 export type Definitions = {placements:Placement[]; routes:Definition[]; blocks:Definition[]};
 export type Language = {iso_code:string; name:string};
@@ -21,7 +21,8 @@ export function label(language:string|null,key:string):string {
   return generatedTranslation(language,'bo.menus.'+key) ?? (typeof value==='string'?value:key);
 }
 export function definitionLabel(language:string|null,definition:Definition):string {
-  return definition.labelKey.startsWith('bo.') ? generatedTranslation(language,definition.labelKey) ?? definition.key : definition.key;
+  const key=definition.adminLabelKey??definition.labelKey;
+  return key.startsWith('bo.') ? generatedTranslation(language,key) ?? definition.key : definition.key;
 }
 export function errorKey(error:unknown):string {
   if(error instanceof ApiError) {

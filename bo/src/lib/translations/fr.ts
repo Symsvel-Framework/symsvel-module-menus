@@ -69,5 +69,16 @@ export default {
   "dropInside": "Dans cette entrée",
   "dropRoot": "À la fin de la racine",
   "dragCancel": "Annuler le déplacement",
-  "navigation": "Navigation"
+  "navigation": "Navigation",
+  "routes": {
+    "home": "Accueil",
+    "privacy": "Politique de confidentialité",
+    "dashboard": "Tableau de bord"
+  },
+  "slots": {
+    "sidebar": "Barre latérale",
+    "topbar": "Barre supérieure",
+    "main": "Navigation principale",
+    "footer": "Pied de page"
+  }
 } as const;

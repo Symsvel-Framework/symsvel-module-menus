@@ -15,8 +15,12 @@ final readonly class NavigationRoute
         public ?string $authenticatedPath = null,
         public ?string $boResource = null,
         public ?string $boAction = null,
+        public ?string $adminLabelKey = null,
     ) {
         NavigationIdentity::validate($scope, $key, $labelKey);
+        if ($adminLabelKey !== null) {
+            NavigationIdentity::validateLabel('bo', $adminLabelKey);
+        }
         // Only a trusted provider may opt in a real, anonymous host route.
         // No arbitrary URI, query, fragment, credentials or traversal.
         if ($publicPath !== null && (!in_array($scope, ['app', 'front'], true)

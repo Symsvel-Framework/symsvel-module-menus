@@ -69,5 +69,16 @@ export default {
   "dropInside": "Inside this entry",
   "dropRoot": "At the end of the root",
   "dragCancel": "Cancel move",
-  "navigation": "Navigation"
+  "navigation": "Navigation",
+  "routes": {
+    "home": "Home",
+    "privacy": "Privacy policy",
+    "dashboard": "Dashboard"
+  },
+  "slots": {
+    "sidebar": "Sidebar",
+    "topbar": "Top bar",
+    "main": "Main navigation",
+    "footer": "Footer"
+  }
 } as const;

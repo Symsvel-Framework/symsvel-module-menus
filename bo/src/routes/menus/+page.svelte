@@ -68,11 +68,13 @@
     if(!detail)return;
     await boApi('/apibo/menus/'+detail.id+'/tree',{method:'PUT',body:JSON.stringify({generation:detail.generation,items})});
     await open(detail.id); notice=true;
+    window.dispatchEvent(new Event('symsvel:navigation-changed'));
   }
   async function assign(placement:Placement,clear=false) {
     if(!detail)return;
     await boApi(`/apibo/menus/placements/${placement.scope}/${encodeURIComponent(placement.key)}`,{method:'PUT',body:JSON.stringify({generation:placement.assignment.generation,menu_id:clear?null:detail.id})});
     await loadDefinitions(); notice=true;
+    window.dispatchEvent(new Event('symsvel:navigation-changed'));
   }
   function beginDrag(event:DragEvent,id:number) {
     if(busy||!event.dataTransfer){event.preventDefault();return;}
