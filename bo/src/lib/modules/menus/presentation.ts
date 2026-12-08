@@ -7,7 +7,7 @@ import type { Item } from './tree-editor';
 export const scopes = ['bo','app','front'] as const;
 export type Scope = typeof scopes[number];
 export type Definition = {scope:Scope; key:string; labelKey:string;adminLabelKey?:string|null};
-export type Language = {iso_code:string; name:string};
+export type Language = {iso_code:string; name:string;primary?:boolean};
 export type {Page} from './page-title';
 
 export function label(language:string|null,key:string):string {
@@ -31,4 +31,4 @@ export function errorKey(error:unknown):string {
 
 export type NativePlacement = Definition & {toggleable:boolean};
 export type NativeDetail = {scope:Scope;key:string;enabled:boolean;toggleable:boolean;generation:number;placementGeneration:number;legacyTopbar:boolean;items:Item[]};
-export type NativeDefinitions = {placements:NativePlacement[];routes:Definition[];blocks:Definition[];boReferences:string[];canEdit:boolean;canToggle:boolean};
+export type NativeDefinitions = {placements:NativePlacement[];routes:Definition[];blocks:Definition[];boReferences:string[];canEdit:boolean;canToggle:boolean;multilingual:boolean};

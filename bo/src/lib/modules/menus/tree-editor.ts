@@ -35,7 +35,8 @@ export function descendants(items: readonly Item[], id:number): Set<number> {
 }
 export function parents(items: readonly Item[], id:number): Item[] {
   const excluded = descendants(items,id);
-  return ordered(items).filter(item => !excluded.has(item.id) && item.kind !== 'module' && item.kind !== 'separator');
+  if(items.find(item=>item.id===id)?.kind==='group')return [];
+  return ordered(items).filter(item => !excluded.has(item.id) && item.kind === 'group');
 }
 export function depth(items: readonly Item[], id:number):number {
   const index = new Map(items.map(item => [item.id,item]));
@@ -75,7 +76,10 @@ export function canDrop(items:readonly Item[], id:number, target:number|null, mo
   if(target===null||descendants(items,id).has(target))return false;
   const anchor=items.find(item=>item.id===target);
   if(!anchor)return false;
-  if(mode==='inside')return anchor.kind!=='module'&&anchor.kind!=='separator';
+  const source=items.find(item=>item.id===id)!;
+  const parent=mode==='inside'?anchor.id:anchor.parent;
+  if(parent!==null&&(source.kind==='group'||items.find(item=>item.id===parent)?.kind!=='group'))return false;
+  if(mode==='inside')return anchor.kind==='group';
   return mode==='before'||mode==='after';
 }
 

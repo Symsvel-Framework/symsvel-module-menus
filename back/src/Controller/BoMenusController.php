@@ -11,6 +11,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Acls\Access\BoAccessDecision;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
+use SymSvel\Module\Settings\Service\SettingManager;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
 use SymSvel\Module\Menus\Declaration\NativeBoReferences;
@@ -26,6 +27,7 @@ final readonly class BoMenusController
         private NativeMenuSlots $nativeSlots,
         private NativeMenuStore $nativeMenus,
         private NativeBoReferences $nativeBoReferences,
+        private SettingManager $settings,
     ) {}
 
     /** Existing native navigation.ts probe; no generic menu inventory. */
@@ -67,6 +69,7 @@ final readonly class BoMenusController
                 'blocks' => array_values(array_filter($this->catalogue->blocks(),
                     static fn ($block) => isset($available[$block->scope]) && $block->scope !== 'bo')),
                 'boReferences' => $this->nativeBoReferences->keys(),
+                'multilingual' => $this->settings->get('languages.multilingual') === '1',
                 'canEdit' => $edit->allowed() && $edit->actorId === $decision->actorId,
                 'canToggle' => $edit->allowed() && $assign->allowed()
                     && $edit->actorId === $decision->actorId && $assign->actorId === $decision->actorId,
@@ -112,7 +115,15 @@ final readonly class BoMenusController
     {
         $old = array_column($existing['items'], null, 'id');
         $native = [];
+        $byId = array_column($items, null, 'id');
         foreach ($items as $item) {
+            $parent = $item['parent'];
+            // Historical compositions remain readable. Every native editor save
+            // must use root-level groups and group-only parents.
+            if ($parent !== null && (!is_int($parent) || $item['kind'] === 'group'
+                || ($byId[$parent]['kind'] ?? null) !== 'group')) {
+                throw new \InvalidArgumentException();
+            }
             $previous = $old[$item['id']] ?? null;
             if ($existing['scope'] === 'bo') {
                 if (!in_array($item['kind'], ['route', 'group', 'separator'], true)) {

@@ -9,9 +9,9 @@
   import { scopes, label, definitionLabel, errorKey, type Scope, type NativeDetail, type NativeDefinitions, type NativePlacement, type Language } from '../../presentation';
   import { pageTitle, type Page } from '../../page-title';
   import { editableBoCatalogue, reconcileBoEditor } from '../../bo-editor';
-  import { normalize, parents, depth, move, reparent, remove, append, canDrop, dropBranch, descendants, type DropPosition, type Item, type Kind } from '../../tree-editor';
+  import { normalize, parents, depth, reparent, remove, append, canDrop, dropBranch, descendants, type DropPosition, type Item, type Kind } from '../../tree-editor';
 
-  let definitions=$state<NativeDefinitions>({placements:[],routes:[],blocks:[],boReferences:[],canEdit:false,canToggle:false});
+  let definitions=$state<NativeDefinitions>({placements:[],routes:[],blocks:[],boReferences:[],canEdit:false,canToggle:false,multilingual:false});
   let detail=$state<NativeDetail|null>(null);
   let items=$state<Item[]>([]);
   let enabled=$state(true);
@@ -78,14 +78,17 @@
   async function initialize() {
     definitions=(await boApi<{data:NativeDefinitions}>('/apibo/menus/native')).data;
     languages=(await boApi<{data:Language[]}>('/apibo/menus/languages')).data;
-    locale=languages.find(l=>l.iso_code===$translationLanguage)?.iso_code
-      ??languages.find(l=>l.iso_code===$uiLanguage)?.iso_code??languages[0]?.iso_code??'';
+    const primary=languages.find(l=>l.primary)?.iso_code??languages[0]?.iso_code??'';
+    locale=definitions.multilingual
+      ? languages.find(l=>l.iso_code===$translationLanguage)?.iso_code
+        ??languages.find(l=>l.iso_code===$uiLanguage)?.iso_code??primary
+      : primary;
     setTranslationLanguage(locale||null);
     const first=definitions.placements.find(p=>p.scope==='bo');
     if(first)await open(first);
   }
   function chooseLanguage(value:string) {
-    if(busy||!languages.some(l=>l.iso_code===value))return;
+    if(busy||!definitions.multilingual||!languages.some(l=>l.iso_code===value))return;
     locale=value;
     setTranslationLanguage(value);
     newLabel='';
@@ -181,7 +184,7 @@
         {/each}
       </div>
     {/if}
-    <AdminLanguageBar value={locale} {languages} onChange={chooseLanguage} disabled={busy}/>
+    {#if definitions.multilingual}<AdminLanguageBar value={locale} {languages} onChange={chooseLanguage} disabled={busy}/>{/if}
     <section class="panel">
       <h2>{selectedPlacement?definitionLabel($uiLanguage,selectedPlacement):t('placements')}</h2>
       {#if scope==='bo'}<p>{t('nativeHint')}</p>{/if}
@@ -194,6 +197,16 @@
         {#if pagesUnavailable}<small>{t('pagesUnavailable')}</small>{/if}
         {#if pageCursor}<Button variant="secondary" disabled={busy} onclick={()=>run(()=>loadPages(pageCursor))}>{t('morePages')}</Button>{/if}
       {/if}
+      <div class="entry">
+        <label>{t('kind')} <select bind:value={kind} disabled={locked} onchange={()=>{target='';newLabel='';}}>{#each kinds as value}<option {value}>{t('kinds.'+value)}</option>{/each}</select></label>
+        {#if kind==='route'||kind==='module'}
+          <label>{t('target')} <select bind:value={target} disabled={locked}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
+        {:else if kind==='external'}
+          <label>{t('target')} <input type="url" bind:value={target} maxlength="2048" disabled={locked}/></label>
+        {/if}
+        {#if kind!=='separator'}<label>{t('label')} <input bind:value={newLabel} maxlength="255" disabled={locked||!locale}/></label>{/if}
+        <Button disabled={locked||!validNew()} onclick={add}>{t('add')}</Button>
+      </div>
       <small>{t('dragHint')}</small>
       {#if dragging!==null}
         <div class="actions">
@@ -202,19 +215,17 @@
         </div>
       {/if}
       {#each items as item (item.id)}
-        <div class="tree-row" style:margin-left={Math.min(depth(items,item.id),8)*14+'px'}>
+        <div class="tree-row" style:margin-left={Math.min(depth(items,item.id),4)*32+'px'}>
           <div class="actions">
-            <button type="button" draggable={!locked} disabled={locked} aria-label={t('drag')+' : '+display(item)} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={()=>dragging=null} onclick={()=>dragging=dragging===item.id?null:item.id}>↕</button>
+            <button type="button" class="drag-handle" draggable={!locked} disabled={locked} aria-label={t('drag')+' : '+display(item)} aria-pressed={dragging===item.id} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={()=>dragging=null} onclick={()=>dragging=dragging===item.id?null:item.id}><span aria-hidden="true">⠿</span></button>
             <strong>{display(item)}</strong><small>{t('kinds.'+item.kind)}</small>
-            <Button variant="secondary" disabled={locked} onclick={()=>items=move(items,item.id,-1)}>{t('up')}</Button>
-            <Button variant="secondary" disabled={locked} onclick={()=>items=move(items,item.id,1)}>{t('down')}</Button>
             <Button variant="secondary" disabled={locked||!removable(item)} onclick={()=>items=remove(items,item.id)}>{t('remove')}</Button>
           </div>
           <div class="actions">
-            <label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
+            {#if item.kind!=='group'}<label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
               <option value={0}>{t('root')}</option>
               {#each parents(items,item.id) as parent (parent.id)}<option value={parent.id}>{display(parent)} (#{parent.id})</option>{/each}
-            </select></label>
+            </select></label>{/if}
             {#if item.kind!=='separator'&&!protectedEntry(item)}<label>{t('label')} <input value={item.labels[locale]??''} maxlength="255" disabled={locked||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
           </div>
           {#if dragging!==null}
@@ -233,16 +244,6 @@
         </div>
       {/each}
 
-      <div class="entry">
-        <label>{t('kind')} <select bind:value={kind} disabled={locked} onchange={()=>{target='';newLabel='';}}>{#each kinds as value}<option {value}>{t('kinds.'+value)}</option>{/each}</select></label>
-        {#if kind==='route'||kind==='module'}
-          <label>{t('target')} <select bind:value={target} disabled={locked}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
-        {:else if kind==='external'}
-          <label>{t('target')} <input type="url" bind:value={target} maxlength="2048" disabled={locked}/></label>
-        {/if}
-        {#if kind!=='separator'}<label>{t('label')} <input bind:value={newLabel} maxlength="255" disabled={locked||!locale}/></label>{/if}
-        <Button disabled={locked||!validNew()} onclick={add}>{t('add')}</Button>
-      </div>
       {#if scope!=='bo'}<small>{t('contentHint')}</small>{/if}
       {#if dirty}<p>{t('unsaved')}</p>{/if}
       <div class="actions"><Button disabled={locked||(!dirty&&!needsInitialSave)} onclick={()=>run(save)}>{t('save')}</Button><Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button></div>
@@ -254,7 +255,10 @@
   .page { display:grid; gap:1rem; max-width:1100px; margin:auto; }
   .panel { display:grid; gap:1rem; padding:1.25rem; border:1px solid var(--bo-border); border-radius:14px; background:var(--bo-surface); }
   .actions,.entry { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem; }
-  .entry { justify-content:space-between; border-top:1px solid var(--bo-border); padding-top:0.75rem; }
+  .entry { justify-content:space-between; border-bottom:1px solid var(--bo-border); padding-bottom:0.75rem; }
+  .drag-handle { cursor:grab; font-size:1.6rem; line-height:1; padding:0.35rem 0.6rem; touch-action:manipulation; }
+  .drag-handle:active { cursor:grabbing; }
+  .drag-handle:disabled { cursor:default; }
   .drop-target { border:1px dashed currentColor; padding:0.4rem; border-radius:6px; }
   .tree-row { display:grid; gap:0.5rem; border:1px solid var(--bo-border); padding:0.75rem; border-radius:8px; overflow-wrap:anywhere; }
   .tabs { gap:0.5rem; }

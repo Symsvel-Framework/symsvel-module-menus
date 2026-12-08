@@ -53,6 +53,7 @@ final class BoMenusControllerTest extends TestCase
     private BoMenusController $controller;
     private array $grants = [];
     private LanguageCatalog $languages;
+    private SettingManager $settings;
     private NativeBoReferences $nativeReferences;
 
     protected function setUp(): void
@@ -60,7 +61,7 @@ final class BoMenusControllerTest extends TestCase
         $this->connection = DatabaseFixture::connect();
         DatabaseFixture::migrate($this->connection);
         $this->repository = new MenuRepository($this->connection);
-        [$languages, , $this->languageDb] = $this->services();
+        [$languages, $this->settings, $this->languageDb] = $this->services();
         $languages->initializePrimary('fr');
         $this->languages = $languages;
         $languages->update('en', false, true);
@@ -88,7 +89,7 @@ final class BoMenusControllerTest extends TestCase
                 yield new PermissionDefinition('technical_only','list','Technical',true);
             }
         }]));
-        $this->controller = new BoMenusController($gate, $catalogue, $languages, $slots, $native, $this->nativeReferences);
+        $this->controller = new BoMenusController($gate, $catalogue, $languages, $slots, $native, $this->nativeReferences, $this->settings);
     }
 
     protected function tearDown(): void
@@ -152,6 +153,10 @@ final class BoMenusControllerTest extends TestCase
         $this->grants = ['list'];
         $definitions = json_decode($this->controller->nativeDefinitions($request)->getContent(),true)['data'];
         self::assertCount(6,$definitions['placements']);
+        self::assertFalse($definitions['multilingual']);
+        $this->settings->set('languages.multilingual','1');
+        $this->settings->flush();
+        self::assertTrue(json_decode($this->controller->nativeDefinitions($request)->getContent(),true)['data']['multilingual']);
         self::assertFalse($definitions['canEdit']);
         self::assertFalse($definitions['canToggle']);
         self::assertSame(404,$this->controller->nativeDetail($request,'bo','shell.topbar')->getStatusCode());
@@ -195,6 +200,20 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['enabled'=>false])),'bo','shell.sidebar')->getStatusCode());
         $body['items'] = [array_replace($item,['parent'=>2]), ['id'=>2,'parent'=>null,'position'=>0,'kind'=>'group','target'=>null,'labels'=>['en'=>'Management']]];
         self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+    }
+
+    public function testNativeGroupsAreRootOnlyAndOnlyGroupsAcceptChildren(): void
+    {
+        $this->grants = ['list','edit'];
+        $group = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'group','target'=>null,'labels'=>['fr'=>'Groupe']];
+        $route = ['id'=>2,'parent'=>1,'position'=>0,'kind'=>'route','target'=>'project.home','labels'=>[]];
+        $separator = ['id'=>3,'parent'=>2,'position'=>0,'kind'=>'separator','target'=>null,'labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$group,$route,$separator]];
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][2] = array_replace($group,['id'=>3,'parent'=>1,'position'=>1]);
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][2] = array_replace($separator,['parent'=>1,'position'=>1]);
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
     }
 
     public function testNewBoPermissionIdentityCanBePositionedWithoutCentralRouteDeclaration(): void

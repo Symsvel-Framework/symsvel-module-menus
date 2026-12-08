@@ -32,3 +32,12 @@ test('editorial metadata reuses the bounded Contents catalogue without editing c
   assert.match(source,/result\.length===100/);
   assert.match(source,/loadPages\(pageCursor\)/);
 });
+
+test('native editor uses a root-only group model, drag handles and actual multilingual setting',()=>{
+  assert.match(source,/\{#if definitions\.multilingual\}<AdminLanguageBar/);
+  assert.match(source,/const primary=languages\.find\(l=>l\.primary\)/);
+  assert.match(source,/\{#if item\.kind!=='group'\}<label>/);
+  assert.ok(source.indexOf('<div class="entry">')<source.indexOf('{#each items as item'));
+  assert.match(source,/class="drag-handle" draggable=/);
+  assert.doesNotMatch(source,/onclick=\{\(\)=>items=move/);
+});

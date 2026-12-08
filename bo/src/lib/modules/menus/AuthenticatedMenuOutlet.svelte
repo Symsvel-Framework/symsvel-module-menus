@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import type { Path } from '$app/types';
   import { generatedTranslation } from '../../i18n/generated-translations';
   import { fetchAuthenticatedMenu } from './authenticated-menu';
@@ -10,6 +11,19 @@
   import { completeNativeSidebar, nativeSidebarWire, type NativeSidebarEntry } from './native-sidebar';
   let {locale,placement,label,actorId,revision=0,allowedPaths,nativeEntries,fallback}: {locale:string;placement:string;label?:string;actorId:number;revision?:number;allowedPaths:readonly string[];nativeEntries?:readonly NativeSidebarEntry[];fallback?:Snippet}=$props();
   let raw=$state<unknown>([]);
+  let expanded=$state<number[]>([]);
+  const collapsible=$derived(placement==='shell.sidebar'||placement==='sidebar');
+  function active(item:RenderNode):boolean {
+    if(!item.href||item.kind==='external')return false;
+    const path=resolve(item.href as Path);
+    return page.url.pathname===path||(path!=='/'&&page.url.pathname.startsWith(path+'/'));
+  }
+  function containsActive(items:RenderNode[]):boolean {
+    return items.some(item=>active(item)||containsActive(item.children));
+  }
+  function toggleGroup(id:number) {
+    expanded=expanded.includes(id)?expanded.filter(value=>value!==id):[...expanded,id];
+  }
   // Hosts predating the native sidebar contract retain their existing behavior.
   const native=$derived(nativeEntries?.filter(entry=>allowedPaths.includes(entry.path)));
   const projected=$derived(renderTree(native===undefined?raw:nativeSidebarWire(raw,native),key=>generatedTranslation(locale,key),32,href=>allowedPaths.includes(href)));
@@ -36,12 +50,21 @@
         <li class="separator" aria-hidden="true"><hr/></li>
       {:else}
         <li>
-          {#if item.href}
-            <a href={item.kind==='external'?item.href:resolve(item.href as Path)}>{item.label}</a>
+          {#if collapsible&&item.kind==='group'}
+            {@const selected=containsActive(item.children)}
+            {@const open=selected||expanded.includes(item.id)}
+            <button type="button" class="menu-group" aria-expanded={open} aria-disabled={selected||undefined} onclick={()=>{if(!selected)toggleGroup(item.id);}}>
+              <span>{item.label}</span><span aria-hidden="true">{open?'▾':'▸'}</span>
+            </button>
+            {#if open}{@render entries(item.children)}{/if}
           {:else}
-            <span>{item.label}</span>
+            {#if item.href}
+              <a href={item.kind==='external'?item.href:resolve(item.href as Path)} aria-current={active(item)?'page':undefined}>{item.label}</a>
+            {:else}
+              <span>{item.label}</span>
+            {/if}
+            {#if item.children.length}{@render entries(item.children)}{/if}
           {/if}
-          {#if item.children.length}{@render entries(item.children)}{/if}
         </li>
       {/if}
     {/each}
@@ -55,9 +78,12 @@
   {@render fallback()}
 {/if}
 <style>
-  .menu-outlet ul{list-style:none;padding-inline-start:1rem;margin:0}
+  .menu-outlet ul{list-style:none;padding-inline-start:2rem;margin:0}
   .menu-outlet > ul{padding:0}
   .menu-outlet li{padding-block:0.25rem}
   .menu-outlet a{color:inherit;text-underline-offset:0.18em}
+  .menu-group{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;padding:.35rem 0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-align:start;cursor:pointer}
+  .menu-group[aria-disabled=true]{cursor:default}
+  .menu-outlet a[aria-current=page]{font-weight:700}
   .separator hr{border:0;border-top:1px solid currentColor;opacity:0.3}
 </style>
