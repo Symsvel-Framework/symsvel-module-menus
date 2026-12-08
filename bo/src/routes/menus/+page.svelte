@@ -5,6 +5,7 @@
   import Button from '../../../../components/Button.svelte';
   import Alert from '../../../../components/Alert.svelte';
   import { scopes, label, definitionLabel, errorKey, type Scope, type MenuRow, type MenuDetail, type Definitions, type Language, type Page, type Placement } from '../../presentation';
+  import { pageTitle } from '../../page-title';
   import { kinds, normalize, parents, depth, move, reparent, remove, append, canDrop, dropBranch, type DropPosition, type Item, type Kind } from '../../tree-editor';
 
   let rows=$state<MenuRow[]>([]);
@@ -93,7 +94,8 @@
     dragging=null;
   }
   function display(item:Item) {
-    return item.labels[locale] || item.labels.en || item.target || t('kinds.'+item.kind);
+    const page=item.kind==='page'?pages.find(value=>value.id===item.target):undefined;
+    return item.labels[locale] || item.labels.en || (page?pageTitle(page,locale):item.target) || t('kinds.'+item.kind);
   }
   function updateLabel(item:Item,value:string) {
     const labels={...item.labels};
@@ -187,7 +189,7 @@
         {#if kind==='route'||kind==='module'}
           <label>{t('target')} <select bind:value={target} disabled={busy}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
         {:else if kind==='page'}
-          <label>{t('target')} <select bind:value={target} disabled={busy}><option value="">{t('choose')}</option>{#each pages as page (page.id)}<option value={page.id}>{page.content_key??page.id}</option>{/each}</select></label>
+          <label>{t('target')} <select bind:value={target} disabled={busy}><option value="">{t('choose')}</option>{#each pages as page (page.id)}<option value={page.id}>{pageTitle(page,locale)} · {page.content_key??page.id}</option>{/each}</select></label>
           {#if pages.length===0}<small>{t('pagesUnavailable')}</small>{/if}
           {#if pageCursor}<Button variant="secondary" disabled={busy} onclick={()=>run(()=>loadPages(pageCursor))}>{t('morePages')}</Button>{/if}
         {:else if kind==='external'}

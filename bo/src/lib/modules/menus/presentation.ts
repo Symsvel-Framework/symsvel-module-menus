@@ -12,7 +12,7 @@ export type Definition = {scope:Scope; key:string; labelKey:string};
 export type Placement = Definition & {assignment:{menu_id:string|null; generation:number}};
 export type Definitions = {placements:Placement[]; routes:Definition[]; blocks:Definition[]};
 export type Language = {iso_code:string; name:string};
-export type Page = {id:string; kind:string; content_key:string|null};
+export type {Page} from './page-title';
 
 export function label(language:string|null,key:string):string {
   const base=language?.toLowerCase().split(/[-_]/)[0] === 'fr' ? fr : en;
