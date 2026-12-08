@@ -75,3 +75,10 @@ BO preserves Dashboard, authorized Settings and Menus access, alerts, profile, d
 ### Languages
 
 The editorial page's public language or normalized UI language selects the menu. Custom labels use the exact language then English; technical labels use native dictionaries and their English fallback. A page missing an exact-language publication is not replaced by another translation. Verify both FR and EN labels before deployment.
+
+
+## Reprise des emplacements natifs (chantier draft) / Native slots redesign (draft)
+
+FR : la future administration expose directement la sidebar BO, les trois menus App et les deux menus Front lorsque ces interfaces existent. La lecture nécessite menus.list ; la modification menus.edit ; changer l'activation App nécessite également menus.assign. Désactiver App conserve son arbre. BO et Front ne sont pas désactivables. L'interface actuelle reste transitoirement en place sur la branche de travail ; ce contrat n'est pas encore une fonctionnalité livrée.
+
+EN: the new administration exposes the BO sidebar, three App menus and two Front menus when installed. Read requires menus.list; edit requires menus.edit; changing App activation also requires menus.assign. Disabling App retains its tree. BO and Front cannot be disabled. The existing UI remains temporarily on the working branch; this is not yet a delivered feature.

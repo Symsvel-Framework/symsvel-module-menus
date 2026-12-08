@@ -6,6 +6,8 @@ namespace SymSvel\Module\Menus;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use SymSvel\Module\Menus\Declaration\NativeShellNavigationProvider;
+use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
+use SymSvel\Module\Menus\Persistence\NativeMenuStore;
 use SymSvel\Module\Menus\Controller\BoMenusController;
 use SymSvel\Module\Menus\Controller\PublicMenusController;
 use SymSvel\Module\Menus\Controller\AuthenticatedMenusController;
@@ -30,6 +32,10 @@ final class MenusBundle extends AbstractBundle
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->register(MenuRepository::class)->setAutowired(true);
+        $builder->register(NativeMenuSlots::class)
+            ->setArgument('$appOrigin', '%env(default::SYMSVEL_APP_ORIGIN)%')
+            ->setArgument('$frontOrigin', '%env(default::SYMSVEL_FRONT_ORIGIN)%');
+        $builder->register(NativeMenuStore::class)->setAutowired(true);
         $builder->register(MenuProjection::class)->setAutowired(true);
         $builder->register(ContentsPageLinks::class)
             ->setArgument(0, new Reference('SymSvel\Module\Contents\Publication\ContentExposure', ContainerInterface::NULL_ON_INVALID_REFERENCE));

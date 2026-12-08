@@ -13,14 +13,14 @@ final readonly class NativeMenuSlots
         'front' => ['shell.main', 'shell.footer'],
     ];
 
-    public function __construct(private string $appOrigin = '', private string $frontOrigin = '') {}
+    public function __construct(private ?string $appOrigin = null, private ?string $frontOrigin = null) {}
 
     /** @return array<string, list<string>> */
     public function available(): array
     {
         $result = ['bo' => self::SLOTS['bo']];
-        if (trim($this->appOrigin) !== '') $result['app'] = self::SLOTS['app'];
-        if (trim($this->frontOrigin) !== '') $result['front'] = self::SLOTS['front'];
+        if (trim($this->appOrigin ?? '') !== '') $result['app'] = self::SLOTS['app'];
+        if (trim($this->frontOrigin ?? '') !== '') $result['front'] = self::SLOTS['front'];
         return $result;
     }
 
