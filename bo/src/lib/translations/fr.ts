@@ -91,5 +91,6 @@ export default {
     "inactive": "Menu désactivé",
     "ineligible": "Destination non autorisée",
     "save": "Enregistrer les associations"
-  }
+  },
+  "rowDragHint": "Déposez sur le haut ou le bas d’une ligne pour réordonner, ou au centre d’un groupe pour y ajouter une entrée. Une bordure indique la destination. Pour déplacer au clavier, activez la poignée puis choisissez la destination."
 } as const;

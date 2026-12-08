@@ -83,6 +83,14 @@ export function canDrop(items:readonly Item[], id:number, target:number|null, mo
   return mode==='before'||mode==='after';
 }
 
+/** Choose a direct row drop from stable pointer geometry, not an inserted target. */
+export function rowDropPosition(items:readonly Item[],id:number,target:number,fraction:number):DropPosition|null {
+  if(!Number.isFinite(fraction))return null;
+  const inside=canDrop(items,id,target,'inside');
+  const mode=inside&&fraction>=0.25&&fraction<=0.75?'inside':fraction<0.5?'before':'after';
+  return canDrop(items,id,target,mode)?mode:null;
+}
+
 /** Move a whole branch into a sibling position; never move its descendants independently. */
 export function dropBranch(items:readonly Item[],id:number,target:number|null,mode:DropPosition):Item[]{
   if(!canDrop(items,id,target,mode))return normalize(items);

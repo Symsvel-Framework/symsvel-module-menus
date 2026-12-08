@@ -91,5 +91,6 @@ export default {
     "inactive": "Menu disabled",
     "ineligible": "Destination not permitted",
     "save": "Save associations"
-  }
+  },
+  "rowDragHint": "Drop on the top or bottom of a row to reorder, or in the center of a group to add an entry. A border marks the destination. For keyboard moves, activate the handle and choose a destination."
 } as const;

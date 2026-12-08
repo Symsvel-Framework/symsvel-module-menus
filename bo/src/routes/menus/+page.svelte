@@ -9,7 +9,7 @@
   import { scopes, label, definitionLabel, errorKey, type Scope, type NativeDetail, type NativeDefinitions, type NativePlacement, type Language } from '../../presentation';
   import { pageTitle, type Page } from '../../page-title';
   import { editableBoCatalogue, reconcileBoEditor } from '../../bo-editor';
-  import { normalize, parents, depth, reparent, remove, append, canDrop, dropBranch, descendants, type DropPosition, type Item, type Kind } from '../../tree-editor';
+  import { normalize, parents, depth, reparent, remove, append, canDrop, dropBranch, rowDropPosition, descendants, type DropPosition, type Item, type Kind } from '../../tree-editor';
 
   let definitions=$state<NativeDefinitions>({placements:[],routes:[],blocks:[],boReferences:[],canEdit:false,canToggle:false,multilingual:false});
   let detail=$state<NativeDetail|null>(null);
@@ -30,6 +30,8 @@
   let error=$state('');
   let notice=$state(false);
   let dragging=$state<number|null>(null);
+  let pointerDrag=$state(false);
+  let dropPreview=$state<{id:number|null;mode:DropPosition}|null>(null);
   const declared=declaredBoNavigation();
   const dropModes = [['before','dropBefore'],['after','dropAfter'],['inside','dropInside']] as const;
   const t=$derived((key:string)=>label($uiLanguage,key));
@@ -45,7 +47,7 @@
 
   async function run(operation:()=>Promise<void>) {
     if(busy)return;
-    dragging=null;
+    clearDrag();
     busy=true; error=''; notice=false;
     try{await operation();}catch(cause){error=errorKey(cause);}finally{busy=false;}
   }
@@ -116,23 +118,63 @@
     const ids=descendants(items,item.id);
     return !items.some(entry=>ids.has(entry.id)&&(protectedEntry(entry)||entry.kind==='page'));
   }
+  function clearDrag() {
+    dragging=null;
+    pointerDrag=false;
+    dropPreview=null;
+  }
+  function selectDrag(id:number) {
+    if(locked)return;
+    const selected=dragging===id&&!pointerDrag;
+    clearDrag();
+    if(!selected)dragging=id;
+  }
   function beginDrag(event:DragEvent,id:number) {
     if(locked||!event.dataTransfer){event.preventDefault();return;}
+    clearDrag();
     dragging=id;
+    pointerDrag=true;
     event.dataTransfer.effectAllowed='move';
     event.dataTransfer.setData('text/plain',String(id));
   }
-  function allowDrop(event:DragEvent,target:number|null,mode:DropPosition) {
-    if(!locked&&dragging!==null&&canDrop(items,dragging,target,mode)){
-      event.preventDefault();
-      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
-    }
-  }
-  function applyDrop(event:DragEvent,target:number|null,mode:DropPosition) {
+  function commitDrop(target:number|null,mode:DropPosition) {
     if(locked||dragging===null||!canDrop(items,dragging,target,mode))return;
-    event.preventDefault();
     items=dropBranch(items,dragging,target,mode);
-    dragging=null;
+    clearDrag();
+  }
+  function rowMode(event:DragEvent,id:number):DropPosition|null {
+    if(locked||!pointerDrag||dragging===null||!(event.currentTarget instanceof HTMLElement))return null;
+    const rect=event.currentTarget.getBoundingClientRect();
+    return rowDropPosition(items,dragging,id,(event.clientY-rect.top)/Math.max(1,rect.height));
+  }
+  function previewRow(event:DragEvent,id:number) {
+    const mode=rowMode(event,id);
+    if(!mode){dropPreview=null;return;}
+    event.preventDefault();
+    if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+    dropPreview={id,mode};
+  }
+  function dropRow(event:DragEvent,id:number) {
+    const mode=rowMode(event,id);
+    if(!mode)return;
+    event.preventDefault();
+    commitDrop(id,mode);
+  }
+  function leaveTarget(event:DragEvent) {
+    if(event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node
+      && event.currentTarget.contains(event.relatedTarget))return;
+    dropPreview=null;
+  }
+  function previewRoot(event:DragEvent) {
+    if(locked||!pointerDrag||dragging===null||!canDrop(items,dragging,null,'root'))return;
+    event.preventDefault();
+    if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+    dropPreview={id:null,mode:'root'};
+  }
+  function dropRoot(event:DragEvent) {
+    if(!pointerDrag||locked||dragging===null)return;
+    event.preventDefault();
+    commitDrop(null,'root');
   }
   function display(item:Item) {
     if(protectedEntry(item))return catalogue.get(item.target??'')?.label[interfaceCode]??item.target??t('missing');
@@ -207,32 +249,38 @@
         {#if kind!=='separator'}<label>{t('label')} <input bind:value={newLabel} maxlength="255" disabled={locked||!locale}/></label>{/if}
         <Button disabled={locked||!validNew()} onclick={add}>{t('add')}</Button>
       </div>
-      <small>{t('dragHint')}</small>
-      {#if dragging!==null}
+      <small>{t('rowDragHint')}</small>
+      {#if dragging!==null&&!pointerDrag}
         <div class="actions">
-          <button type="button" class="drop-target" ondragover={event=>allowDrop(event,null,'root')} ondrop={event=>applyDrop(event,null,'root')} onclick={()=>{if(dragging!==null)items=dropBranch(items,dragging,null,'root');dragging=null;}}>{t('dropRoot')}</button>
-          <button type="button" onclick={()=>dragging=null}>{t('dragCancel')}</button>
+          <button type="button" class="drop-target" onclick={()=>commitDrop(null,'root')}>{t('dropRoot')}</button>
+          <button type="button" onclick={clearDrag}>{t('dragCancel')}</button>
         </div>
       {/if}
       {#each items as item (item.id)}
-        <div class="tree-row" style:margin-left={Math.min(depth(items,item.id),4)*32+'px'}>
+        <div class="tree-row" role="group" aria-label={display(item)}
+          class:drag-source={pointerDrag&&dragging===item.id}
+          class:drop-before={dropPreview?.id===item.id&&dropPreview.mode==='before'}
+          class:drop-after={dropPreview?.id===item.id&&dropPreview.mode==='after'}
+          class:drop-inside={dropPreview?.id===item.id&&dropPreview.mode==='inside'}
+          ondragover={event=>previewRow(event,item.id)} ondragleave={leaveTarget} ondrop={event=>dropRow(event,item.id)}
+          style:margin-left={Math.min(depth(items,item.id),4)*32+'px'}>
           <div class="actions">
-            <button type="button" class="drag-handle" draggable={!locked} disabled={locked} aria-label={t('drag')+' : '+display(item)} aria-pressed={dragging===item.id} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={()=>dragging=null} onclick={()=>dragging=dragging===item.id?null:item.id}><span aria-hidden="true">⠿</span></button>
+            <button type="button" class="drag-handle" draggable={!locked} disabled={locked} aria-label={t('drag')+' : '+display(item)} aria-pressed={dragging===item.id} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={clearDrag} onclick={()=>selectDrag(item.id)}><span aria-hidden="true">⠿</span></button>
             <strong>{display(item)}</strong><small>{t('kinds.'+item.kind)}</small>
             <Button variant="secondary" disabled={locked||!removable(item)} onclick={()=>items=remove(items,item.id)}>{t('remove')}</Button>
           </div>
           <div class="actions">
-            {#if item.kind!=='group'}<label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
+            {#if item.kind!=='group'&&item.kind!=='separator'}<label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
               <option value={0}>{t('root')}</option>
               {#each parents(items,item.id) as parent (parent.id)}<option value={parent.id}>{display(parent)} (#{parent.id})</option>{/each}
             </select></label>{/if}
             {#if item.kind!=='separator'&&!protectedEntry(item)}<label>{t('label')} <input value={item.labels[locale]??''} maxlength="255" disabled={locked||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
           </div>
-          {#if dragging!==null}
+          {#if dragging!==null&&!pointerDrag}
             <div class="actions">
               {#each dropModes as [mode, text]}
                 {#if canDrop(items,dragging,item.id,mode)}
-                  <button type="button" class="drop-target" aria-label={t(text)+' : '+display(item)} ondragover={event=>allowDrop(event,item.id,mode)} ondrop={event=>applyDrop(event,item.id,mode)} onclick={()=>{if(dragging!==null)items=dropBranch(items,dragging,item.id,mode);dragging=null;}}>{t(text)}</button>
+                  <button type="button" class="drop-target" aria-label={t(text)+' : '+display(item)} onclick={()=>commitDrop(item.id,mode)}>{t(text)}</button>
                 {/if}
               {/each}
             </div>
@@ -243,6 +291,11 @@
           {/if}
         </div>
       {/each}
+      {#if items.length&&!locked}
+        <div class="root-drop" role="group" aria-label={t('dropRoot')}
+          class:drop-inside={dropPreview?.mode==='root'}
+          ondragover={previewRoot} ondragleave={leaveTarget} ondrop={dropRoot}>{t('dropRoot')}</div>
+      {/if}
 
       {#if scope!=='bo'}<small>{t('contentHint')}</small>{/if}
       {#if dirty}<p>{t('unsaved')}</p>{/if}
@@ -261,6 +314,11 @@
   .drag-handle:disabled { cursor:default; }
   .drop-target { border:1px dashed currentColor; padding:0.4rem; border-radius:6px; }
   .tree-row { display:grid; gap:0.5rem; border:1px solid var(--bo-border); padding:0.75rem; border-radius:8px; overflow-wrap:anywhere; }
+  .tree-row.drag-source { opacity:0.55; }
+  .drop-before { box-shadow:inset 0 3px 0 var(--bo-primary,#087d92); }
+  .drop-after { box-shadow:inset 0 -3px 0 var(--bo-primary,#087d92); }
+  .drop-inside { box-shadow:inset 0 0 0 3px var(--bo-primary,#087d92); }
+  .root-drop { padding:0.6rem; border:1px dashed var(--bo-border); border-radius:8px; text-align:center; }
   .tabs { gap:0.5rem; }
   .toggle { display:flex; align-items:center; gap:0.5rem; }
   label { display:grid; gap:0.3rem; }
