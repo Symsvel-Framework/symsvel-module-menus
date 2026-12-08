@@ -15,8 +15,8 @@ final readonly class ResolvedMenuPresentation
         private PublicPageLinks $pages,
     ) {}
 
-    /** @param array<string,string> $paths Canonical route key => allowed path. */
-    public function present(string $scope,string $locale,array $items,array $paths): array
+    /** @param array<string,?string> $paths Canonical route key => allowed path. */
+    public function present(string $scope,string $locale,array $items,array $paths,bool $symbolicBo = false): array
     {
         $ids = [];
         foreach ($items as $entry) {
@@ -33,7 +33,7 @@ final readonly class ResolvedMenuPresentation
             && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $page['slug']) === 1,
             ARRAY_FILTER_USE_BOTH,
         );
-        $visible = $this->projection->visible($scope, $items, array_fill_keys(array_keys($paths),true), array_fill_keys(array_keys($pages), true));
+        $visible = $this->projection->visible($scope, $items, array_fill_keys(array_keys($paths),true), array_fill_keys(array_keys($pages), true), $symbolicBo);
 
         $result = [];
         foreach ($visible as $item) {
@@ -49,7 +49,7 @@ final readonly class ResolvedMenuPresentation
                 case 'route':
                     $route = $this->catalogue->route($scope, $item['target']);
                     $href = $paths[$item['target']];
-                    $labelKey = $route->labelKey;
+                    $labelKey = $route?->labelKey;
                     break;
                 case 'module':
                     $block = $this->catalogue->block($scope, $item['target']);
@@ -63,7 +63,11 @@ final readonly class ResolvedMenuPresentation
                     $href = $item['target'];
                     break;
             }
-            $result[] = self::node($item, $label, $labelKey, $href, $children);
+            $node = self::node($item, $label, $labelKey, $href, $children);
+            if ($scope === 'bo' && $symbolicBo && $item['kind'] === 'route' && str_starts_with($item['target'], 'native.')) {
+                $node['nativeKey'] = $item['target'];
+            }
+            $result[] = $node;
         }
         return $result;
     }

@@ -13,6 +13,7 @@ use SymSvel\Module\Acls\Access\BoAccessDecision;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
+use SymSvel\Module\Menus\Declaration\NativeBoReferences;
 use SymSvel\Module\Menus\Persistence\NativeMenuStore;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
@@ -28,6 +29,7 @@ final readonly class BoMenusController
         private LanguageCatalog $languages,
         private NativeMenuSlots $nativeSlots,
         private NativeMenuStore $nativeMenus,
+        private NativeBoReferences $nativeBoReferences,
     ) {}
 
     #[Route('', name: 'list', methods: ['GET'])]
@@ -149,6 +151,7 @@ final readonly class BoMenusController
                     static fn ($route) => isset($available[$route->scope]) && ($route->scope !== 'bo' || $route->authenticatedPath !== null))),
                 'blocks' => array_values(array_filter($this->catalogue->blocks(),
                     static fn ($block) => isset($available[$block->scope]) && $block->scope !== 'bo')),
+                'boReferences' => $this->nativeBoReferences->keys(),
                 'canEdit' => $edit->allowed() && $edit->actorId === $decision->actorId,
                 'canToggle' => $edit->allowed() && $assign->allowed()
                     && $edit->actorId === $decision->actorId && $assign->actorId === $decision->actorId,
@@ -182,7 +185,7 @@ final readonly class BoMenusController
                 if (!$grant->allowed()) return self::fail($grant->status);
                 if ($grant->actorId !== $decision->actorId) return self::fail(401);
             }
-            $this->validateItems($existing, $body['items']);
+            $this->validateItems($existing, $body['items'], true);
             $this->validateNativeItems($existing, $body['items']);
             return $this->nativeMenus->save($scope, $key, $body['generation'], $body['placementGeneration'],
                 $body['enabled'], $body['items']);
@@ -203,7 +206,7 @@ final readonly class BoMenusController
                 if ($item['kind'] === 'route') {
                     if ($item['labels'] !== [] || isset($native[$item['target']])) throw new \InvalidArgumentException();
                     $route = $this->catalogue->route('bo', $item['target']);
-                    if ($route?->authenticatedPath === null && ($previous === null || $previous['kind'] !== 'route'
+                    if ($this->nativeBoReferences->resource($item['target']) === null && $route?->authenticatedPath === null && ($previous === null || $previous['kind'] !== 'route'
                         || $previous['target'] !== $item['target'])) {
                         throw new \InvalidArgumentException();
                     }
@@ -223,7 +226,7 @@ final readonly class BoMenusController
         }
     }
 
-    private function validateItems(array $existing, array $items): void
+    private function validateItems(array $existing, array $items, bool $native = false): void
     {
         $available = array_fill_keys(array_column($this->languages->availableForAdministration(), 'iso_code'), true);
         $previous = array_column($existing['items'], null, 'id');
@@ -242,7 +245,8 @@ final readonly class BoMenusController
                 $definition = $item['kind'] === 'route'
                     ? $this->catalogue->route($existing['scope'], $item['target'])
                     : $this->catalogue->block($existing['scope'], $item['target']);
-                if ($definition === null && !$sameTarget) {
+                if ($definition === null && !$sameTarget && !($native && $existing['scope'] === 'bo'
+                    && $item['kind'] === 'route' && $this->nativeBoReferences->resource($item['target']) !== null)) {
                     throw new \InvalidArgumentException();
                 }
             }

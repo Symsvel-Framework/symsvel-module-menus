@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Request;
 use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
+use SymSvel\Module\Menus\Declaration\NativeBoReferences;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
 use SymSvel\Module\Auth\Token\TokenSubject;
@@ -22,6 +23,7 @@ final readonly class AuthenticatedMenuResolver
         private ResolvedMenuPresentation $presentation,
         private LanguageCatalog $languages,
         private BoAccessGate $gate,
+        private ?NativeBoReferences $nativeBoReferences = null,
     ) {}
 
     /** Caller must resolve a current principal with the native Auth request contract. */
@@ -60,8 +62,19 @@ final readonly class AuthenticatedMenuResolver
         }
 
         $paths = $decisions = [];
+        $symbolic = $scope === 'bo' && $placement === 'shell.sidebar' && $this->nativeBoReferences !== null;
         foreach ($referenced as $key => $_) {
             $route = $this->catalogue->route($scope,$key);
+            if ($symbolic && ($resource = $this->nativeBoReferences->resource($key)) !== null) {
+                $permission = $resource.':list';
+                $decision = $decisions[$permission] ??= $this->gate->check($request,$resource,'list');
+                if ($decision->status === 401 || ($decision->allowed() && $decision->actorId !== $subject->id)) return null;
+                if ($decision->allowed()) {
+                    // The client must match nativeKey to its installed, probed declaration.
+                    $paths[$key] = $route?->authenticatedPath;
+                }
+                continue;
+            }
             if ($route === null) {
                 continue;
             }
@@ -88,6 +101,6 @@ final readonly class AuthenticatedMenuResolver
                 }
             }
         }
-        return ['configured'=>true,'items'=>$this->presentation->present($scope,$locale,$menu['items'],$paths)];
+        return ['configured'=>true,'items'=>$this->presentation->present($scope,$locale,$menu['items'],$paths,$symbolic)];
     }
 }

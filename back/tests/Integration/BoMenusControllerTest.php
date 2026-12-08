@@ -18,6 +18,10 @@ use SymSvel\Module\Acls\Access\BoAccessDecision;
 use SymSvel\Module\Menus\Controller\BoMenusController;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
+use SymSvel\Module\Menus\Declaration\NativeBoReferences;
+use SymSvel\Module\Acls\Permission\PermissionCatalog;
+use SymSvel\Module\Acls\Permission\PermissionDefinition;
+use SymSvel\Module\Acls\Permission\PermissionProviderInterface;
 use SymSvel\Module\Menus\Declaration\NativeShellNavigationProvider;
 use SymSvel\Module\Menus\Persistence\NativeMenuStore;
 use SymSvel\Module\Menus\Declaration\NavigationDefinitionProvider;
@@ -49,6 +53,7 @@ final class BoMenusControllerTest extends TestCase
     private BoMenusController $controller;
     private array $grants = [];
     private LanguageCatalog $languages;
+    private NativeBoReferences $nativeReferences;
 
     protected function setUp(): void
     {
@@ -76,7 +81,14 @@ final class BoMenusControllerTest extends TestCase
         $this->placements = new PlacementRepository($this->connection, $catalogue);
         $slots = new NativeMenuSlots('https://app.example.test', 'https://front.example.test');
         $native = new NativeMenuStore($this->connection, $this->repository, $this->placements, $slots);
-        $this->controller = new BoMenusController($gate, $this->repository, $catalogue, $this->placements, $languages, $slots, $native);
+        $this->nativeReferences = new NativeBoReferences(new PermissionCatalog([new class implements PermissionProviderInterface {
+            public function permissions(): iterable {
+                yield new PermissionDefinition('settings','list','Settings');
+                yield new PermissionDefinition('future_module','list','Future');
+                yield new PermissionDefinition('technical_only','list','Technical',true);
+            }
+        }]));
+        $this->controller = new BoMenusController($gate, $this->repository, $catalogue, $this->placements, $languages, $slots, $native, $this->nativeReferences);
     }
 
     protected function tearDown(): void
@@ -173,6 +185,21 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['enabled'=>false])),'bo','shell.sidebar')->getStatusCode());
         $body['items'] = [array_replace($item,['parent'=>2]), ['id'=>2,'parent'=>null,'position'=>0,'kind'=>'group','target'=>null,'labels'=>['en'=>'Management']]];
         self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+    }
+
+    public function testNewBoPermissionIdentityCanBePositionedWithoutCentralRouteDeclaration(): void
+    {
+        $this->grants = ['list','edit'];
+        $definitions = json_decode($this->controller->nativeDefinitions(Request::create('/'))->getContent(),true)['data'];
+        self::assertContains('native.future_module',$definitions['boReferences']);
+        self::assertNotContains('native.technical_only',$definitions['boReferences']);
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'native.future_module','labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        foreach (['native.technical_only','native.absent'] as $target) {
+            self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>[array_replace($item,['target'=>$target])]])),'bo','shell.sidebar')->getStatusCode());
+        }
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+        self::assertSame([$item],json_decode($this->controller->nativeDetail(Request::create('/'),'bo','shell.sidebar')->getContent(),true)['data']['items']);
     }
 
     public function testNativeFrontReordersExistingContentButDoesNotInventReferences(): void

@@ -24,3 +24,10 @@ test('empty or invalid compositions retain the entire current native list',()=>{
     assert.deepEqual(project(raw).map(n=>n.href),native.map(n=>n.path));
   }
 });
+
+test('symbolic references resolve only through installed declarations, not supplied hrefs',()=>{
+  const entries=[{key:'native.future_module',path:'/actual',label:'Future'},{key:'native.settings',path:'/settings',label:'Settings'}];
+  const data=[{...node(1,null,'route','Wrong','/untrusted'),nativeKey:'native.future_module'},{...node(2,null,'route','Wrong','/settings'),nativeKey:'native.absent'}];
+  const output=completeNativeSidebar(renderTree(nativeSidebarWire(data,entries),()=>null),entries);
+  assert.deepEqual(output.map(n=>[n.id,n.href,n.label]),[[1,'/actual','Future'],[-1,'/settings','Settings']]);
+});

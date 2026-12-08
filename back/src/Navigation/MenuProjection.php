@@ -20,7 +20,7 @@ final readonly class MenuProjection
      * @param array<string,true> $allowedRoutes
      * @param array<string,true> $allowedPages
      */
-    public function visible(string $scope, array $items, array $allowedRoutes, array $allowedPages): array
+    public function visible(string $scope, array $items, array $allowedRoutes, array $allowedPages, bool $symbolicBo = false): array
     {
         if (!in_array($scope, ['bo', 'app', 'front'], true)) {
             throw new \InvalidArgumentException('menus.identity.invalid');
@@ -31,7 +31,7 @@ final readonly class MenuProjection
                 continue;
             }
             $target = $entry['target'];
-            if ($entry['kind'] === 'route' && ($this->catalogue->route($scope, $target) === null || ($allowedRoutes[$target] ?? false) !== true)) {
+            if ($entry['kind'] === 'route' && ((!($scope === 'bo' && $symbolicBo) && $this->catalogue->route($scope, $target) === null) || ($allowedRoutes[$target] ?? false) !== true)) {
                 continue;
             }
             if ($entry['kind'] === 'page' && ($allowedPages[$target] ?? false) !== true) {
