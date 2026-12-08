@@ -2,8 +2,8 @@ export default {
   "title": "Menus",
   "permissions": {
     "list": "Read menus and their placements",
-    "edit": "Create and edit menus",
-    "assign": "Assign menus to placements"
+    "edit": "Edit menu composition",
+    "assign": "Enable or disable App menus"
   },
   "errors": {
     "invalid_request": "Invalid data.",
@@ -13,7 +13,7 @@ export default {
     "conflict": "Menu has changed or a value already exists.",
     "unavailable": "Service unavailable."
   },
-  "intro": "Compose menus and assign them to declared placements.",
+  "intro": "Organize navigation for installed interfaces.",
   "refresh": "Refresh",
   "more": "Next page",
   "create": "Create menu",
@@ -44,7 +44,7 @@ export default {
   "noPlacements": "No placements declared for this interface.",
   "saved": "Change saved.",
   "loading": "Loading…",
-  "unsaved": "Unsaved menu tree.",
+  "unsaved": "Unsaved changes. Save or reload before switching menus.",
   "blockHint": "The module owns its internal entries; move the whole block.",
   "missing": "Unavailable reference (retained)",
   "pagesUnavailable": "Page catalogue unavailable or empty.",
@@ -80,5 +80,9 @@ export default {
     "topbar": "Top bar",
     "main": "Main navigation",
     "footer": "Footer"
-  }
+  },
+  "nativeHint": "Native entries are automatically available. Organize their positions with groups and separators.",
+  "enabled": "Menu enabled",
+  "disabledHint": "The menu is disabled. Its composition is retained.",
+  "contentHint": "Editorial links will be associated from articles and sections. Their position is managed here."
 } as const;

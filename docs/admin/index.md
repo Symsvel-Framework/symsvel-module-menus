@@ -82,3 +82,10 @@ The editorial page's public language or normalized UI language selects the menu.
 FR : la future administration expose directement la sidebar BO, les trois menus App et les deux menus Front lorsque ces interfaces existent. La lecture nécessite menus.list ; la modification menus.edit ; changer l'activation App nécessite également menus.assign. Désactiver App conserve son arbre. BO et Front ne sont pas désactivables. L'interface actuelle reste transitoirement en place sur la branche de travail ; ce contrat n'est pas encore une fonctionnalité livrée.
 
 EN: the new administration exposes the BO sidebar, three App menus and two Front menus when installed. Read requires menus.list; edit requires menus.edit; changing App activation also requires menus.assign. Disabling App retains its tree. BO and Front cannot be disabled. The existing UI remains temporarily on the working branch; this is not yet a delivered feature.
+
+
+## Nouvelle page de gestion / New administration page
+
+FR : sélectionner BO, App ou Front (selon les composants installés), puis l'emplacement natif. BO : déplacer les entrées natives et ajouter groupes/séparateurs ; ne pas créer de route ni modifier les libellés natifs. App : choisir sidebar, navigation principale ou footer et activer/désactiver sans perte des items. Front : navigation principale et footer. Les boutons de déplacement et le choix de parent complètent le glisser-déposer. Le bandeau Languages distingue langue d'interface et langue d'édition ; la structure est commune aux langues. Enregistrer ou recharger avant de changer de menu. Les associations de contenu seront ajoutées dans la reprise Contents.
+
+EN: select BO, App or Front (installed components only), then a fixed slot. BO: reorder native entries and add groups/separators; no arbitrary routes or native-label changes. App: sidebar, main or footer, with activation preserving items. Front: main and footer. Move buttons and parent selection complement drag and drop. The native language banner separates interface and editing languages; structure is shared. Save or reload before switching menus. Content association follows in the Contents redesign.

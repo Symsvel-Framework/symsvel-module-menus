@@ -31,3 +31,7 @@ export function errorKey(error:unknown):string {
   }
   return 'errors.unavailable';
 }
+
+export type NativePlacement = Definition & {toggleable:boolean};
+export type NativeDetail = {scope:Scope;key:string;enabled:boolean;toggleable:boolean;generation:number;placementGeneration:number;items:Item[]};
+export type NativeDefinitions = {placements:NativePlacement[];routes:Definition[];blocks:Definition[];boReferences:string[];canEdit:boolean;canToggle:boolean};

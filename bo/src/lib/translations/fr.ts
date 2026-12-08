@@ -2,8 +2,8 @@ export default {
   "title": "Menus",
   "permissions": {
     "list": "Consulter les menus et leurs emplacements",
-    "edit": "Créer et modifier les menus",
-    "assign": "Affecter les menus aux emplacements"
+    "edit": "Modifier l’organisation des menus",
+    "assign": "Activer ou désactiver les menus App"
   },
   "errors": {
     "invalid_request": "Données invalides.",
@@ -13,7 +13,7 @@ export default {
     "conflict": "Le menu a changé ou une donnée existe déjà.",
     "unavailable": "Service indisponible."
   },
-  "intro": "Composez les menus et affectez-les aux emplacements déclarés.",
+  "intro": "Organisez la navigation des interfaces installées.",
   "refresh": "Actualiser",
   "more": "Page suivante",
   "create": "Créer un menu",
@@ -44,7 +44,7 @@ export default {
   "noPlacements": "Aucun emplacement déclaré pour cette interface.",
   "saved": "Modification enregistrée.",
   "loading": "Chargement…",
-  "unsaved": "Arborescence non enregistrée.",
+  "unsaved": "Modifications non enregistrées. Enregistrez ou rechargez avant de changer de menu.",
   "blockHint": "Le module gère les entrées internes ; déplacez le bloc entier.",
   "missing": "Référence indisponible (conservée)",
   "pagesUnavailable": "Catalogue des pages inaccessible ou vide.",
@@ -80,5 +80,9 @@ export default {
     "topbar": "Barre supérieure",
     "main": "Navigation principale",
     "footer": "Pied de page"
-  }
+  },
+  "nativeHint": "Les entrées natives sont automatiquement disponibles. Organisez leur position avec des groupes et séparateurs.",
+  "enabled": "Menu activé",
+  "disabledHint": "Le menu est désactivé. Son organisation est conservée.",
+  "contentHint": "Les liens rédactionnels seront associés depuis les articles et rubriques. Leur position se règle ici."
 } as const;
