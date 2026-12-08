@@ -6,7 +6,8 @@ test('move and reparent retain descendants and opaque module blocks',()=>{
   let tree=normalize([item(3,1,1,'module'),item(4,null,1),item(1,null,0,'group'),item(2,1,0)]);
   assert.deepEqual(tree.map(x=>x.id),[1,2,3,4]);
   assert.deepEqual(move(tree,3,-1).map(x=>x.id),[1,3,2,4]);
-  assert.deepEqual(parents(tree,1).map(x=>x.id),[4]);
+  assert.deepEqual(parents(tree,1).map(x=>x.id),[]);
+  assert.deepEqual(parents(tree,4).map(x=>x.id),[1]);
   assert.deepEqual(reparent(tree,1,2),tree);
   assert.deepEqual(reparent(tree,4,3),tree);
   tree=reparent(tree,3,null);
@@ -23,10 +24,10 @@ test('drop branch before, after, inside and root; refuse cycles and opaque paren
   assert.deepEqual(dropBranch(initial,1,2,'inside'),initial);
   let next=dropBranch(initial,4,1,'before');
   assert.deepEqual(next.map(x=>x.id),[4,5,1,2,3]);
-  next=dropBranch(next,1,4,'inside');
-  assert.deepEqual(next.map(x=>x.id),[4,5,1,2,3]);
-  assert.equal(next.find(x=>x.id===1).parent,4);
-  assert.equal(next.find(x=>x.id===2).parent,1);
+  assert.equal(canDrop(next,1,4,'inside'),false);
+  assert.equal(canDrop(next,1,5,'after'),false);
+  assert.equal(canDrop(next,3,5,'inside'),false);
+  assert.deepEqual(dropBranch(next,1,4,'inside'),next);
   next=dropBranch(next,3,5,'after');
   assert.deepEqual(next.map(x=>x.id),[4,5,3,1,2]);
   assert.equal(next.find(x=>x.id===3).parent,4);

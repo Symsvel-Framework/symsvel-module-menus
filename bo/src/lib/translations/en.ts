@@ -31,8 +31,6 @@ export default {
   "locale": "Language",
   "add": "Add entry",
   "remove": "Remove this branch",
-  "up": "Move up",
-  "down": "Move down",
   "save": "Save tree",
   "reload": "Reload saved version",
   "placements": "Placements",
@@ -63,7 +61,7 @@ export default {
     "front": "Front"
   },
   "drag": "Move this branch",
-  "dragHint": "Drop a branch before, after or inside an entry. Buttons and the parent selector remain available.",
+  "dragHint": "Drag a handle to the desired position. With the keyboard, activate the handle and choose a destination. Only groups can contain entries.",
   "dropBefore": "Before",
   "dropAfter": "After",
   "dropInside": "Inside this entry",

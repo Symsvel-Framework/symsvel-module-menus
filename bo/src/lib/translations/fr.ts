@@ -31,8 +31,6 @@ export default {
   "locale": "Langue",
   "add": "Ajouter une entrée",
   "remove": "Retirer cette branche",
-  "up": "Monter",
-  "down": "Descendre",
   "save": "Enregistrer l’arborescence",
   "reload": "Recharger la version enregistrée",
   "placements": "Emplacements",
@@ -63,7 +61,7 @@ export default {
     "front": "Front"
   },
   "drag": "Déplacer cette branche",
-  "dragHint": "Déposez une branche avant, après ou dans une entrée. Les boutons et le sélecteur de parent restent disponibles.",
+  "dragHint": "Glissez une poignée vers la position souhaitée. Au clavier, activez la poignée puis choisissez la destination. Seuls les groupes peuvent accueillir des entrées.",
   "dropBefore": "Avant",
   "dropAfter": "Après",
   "dropInside": "Dans cette entrée",
