@@ -84,5 +84,6 @@ export default {
   "nativeHint": "Les entrées natives sont automatiquement disponibles. Organisez leur position avec des groupes et séparateurs.",
   "enabled": "Menu activé",
   "disabledHint": "Le menu est désactivé. Son organisation est conservée.",
-  "contentHint": "Les liens rédactionnels seront associés depuis les articles et rubriques. Leur position se règle ici."
+  "contentHint": "Les liens rédactionnels seront associés depuis les articles et rubriques. Leur position se règle ici.",
+  "legacyTopbar": "Une ancienne barre supérieure App contient une organisation distincte. Elle est conservée mais n’est plus affichée. Sa reprise doit être validée avant la publication stable."
 } as const;

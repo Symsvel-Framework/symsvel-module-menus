@@ -84,5 +84,6 @@ export default {
   "nativeHint": "Native entries are automatically available. Organize their positions with groups and separators.",
   "enabled": "Menu enabled",
   "disabledHint": "The menu is disabled. Its composition is retained.",
-  "contentHint": "Editorial links will be associated from articles and sections. Their position is managed here."
+  "contentHint": "Editorial links will be associated from articles and sections. Their position is managed here.",
+  "legacyTopbar": "A legacy App top bar contains a separate composition. It is retained but no longer displayed. Reconcile it before stable publication."
 } as const;

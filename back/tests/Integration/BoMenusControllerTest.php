@@ -361,6 +361,12 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame(['/account','/public'],array_column(json_decode($api->app($request,'fr','sidebar')->getContent(),true)['data']['items'],'href'));
         $public = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
         self::assertSame(['/public'],array_column($public->resolve('app','fr','sidebar'),'href'));
+        $nativeSlots = new NativeMenuSlots('https://app.example.test');
+        $fixed = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate,$this->nativeReferences,$nativeSlots);
+        self::assertNull($fixed->resolve($request,new \SymSvel\Module\Auth\Token\TokenSubject('app',7),'fr','shell.topbar'));
+        $fixedPublic = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages,$nativeSlots);
+        self::assertNull($fixedPublic->resolve('front','fr','shell.main'));
+        self::assertNull($fixedPublic->resolve('app','fr','shell.topbar'));
         $without = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver);
         self::assertSame(503,$without->app($request,'fr','sidebar')->getStatusCode());
     }

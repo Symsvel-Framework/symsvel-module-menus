@@ -170,6 +170,7 @@
     <section class="panel">
       <h2>{selectedPlacement?definitionLabel($uiLanguage,selectedPlacement):t('placements')}</h2>
       {#if scope==='bo'}<p>{t('nativeHint')}</p>{/if}
+      {#if detail.legacyTopbar}<Alert kind="warning">{t('legacyTopbar')}</Alert>{/if}
       {#if detail.toggleable}
         <label class="toggle"><input type="checkbox" bind:checked={enabled} disabled={locked||!definitions.canToggle}/> {t('enabled')}</label>
         {#if !enabled}<p>{t('disabledHint')}</p>{/if}

@@ -9,6 +9,7 @@ use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NativeBoReferences;
+use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
 use SymSvel\Module\Auth\Token\TokenSubject;
@@ -24,6 +25,7 @@ final readonly class AuthenticatedMenuResolver
         private LanguageCatalog $languages,
         private BoAccessGate $gate,
         private ?NativeBoReferences $nativeBoReferences = null,
+        private ?NativeMenuSlots $nativeSlots = null,
     ) {}
 
     /** Caller must resolve a current principal with the native Auth request contract. */
@@ -34,6 +36,7 @@ final readonly class AuthenticatedMenuResolver
         if (!in_array($scope,['bo','app'],true) || !in_array($locale,array_column($languages,'iso_code'),true)) {
             return null;
         }
+        if ($this->nativeSlots !== null && !$this->nativeSlots->contains($scope,$placement)) return null;
         $assignment = $this->placements->find($scope,$placement);
         if ($assignment === null) {
             return null;

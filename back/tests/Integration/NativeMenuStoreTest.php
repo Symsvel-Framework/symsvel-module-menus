@@ -130,6 +130,21 @@ final class NativeMenuStoreTest extends TestCase
         self::assertSame($id,$this->placements->find('front','shell.footer')['menu_id']);
     }
 
+    public function testDistinctLegacyTopbarIsReportedAndRetainedWithoutSilentMerge(): void
+    {
+        $legacy = $this->menus->create('app','legacy-topbar');
+        $this->menus->replaceTree($legacy,0,self::items());
+        $this->placements->assign('app','shell.topbar',$legacy,0);
+        $main = $this->store->find('app','shell.main');
+        self::assertTrue($main['legacyTopbar']);
+        self::assertSame([],$main['items']);
+        $saved = $this->store->save('app','shell.main',0,0,true,self::items());
+        self::assertTrue($saved['legacyTopbar']);
+        self::assertSame($legacy,$this->placements->find('app','shell.topbar')['menu_id']);
+        self::assertSame(self::items(),$this->menus->find($legacy)['items']);
+        self::assertNull($this->store->find('app','shell.topbar'));
+    }
+
     public function testFourLetterDataLabelsAreRetained(): void
     {
         $items = self::items();

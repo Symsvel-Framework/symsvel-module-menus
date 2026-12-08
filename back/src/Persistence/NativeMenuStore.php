@@ -49,7 +49,17 @@ final readonly class NativeMenuStore
             'generation' => $tree['generation'] ?? 0,
             'placementGeneration' => $assignment['generation'],
             'items' => $tree['items'] ?? [],
+            // Legacy authenticated topbar is retained separately, never silently overwritten.
+            'legacyTopbar' => $scope === 'app' && $key === 'shell.main'
+                ? $this->legacyTopbar($assignment['menu_id']) : false,
         ];
+    }
+
+    private function legacyTopbar(?string $mainId): bool
+    {
+        $legacy = $this->placements->find('app', 'shell.topbar');
+        return $legacy !== null && $legacy['menu_id'] !== null && $legacy['menu_id'] !== $mainId
+            && ($this->menus->find($legacy['menu_id'])['items'] ?? []) !== [];
     }
 
     /** Replace a slot's tree and activation pointer as one transaction. */
@@ -89,6 +99,8 @@ final readonly class NativeMenuStore
                     'toggleable' => $existing['toggleable'], 'generation' => $nextTree,
                     'placementGeneration' => $nextPlacement,
                     'items' => $this->menus->find($id)['items'],
+                    'legacyTopbar' => $scope === 'app' && $key === 'shell.main'
+                        ? $this->legacyTopbar($enabled ? $id : null) : false,
                 ];
             });
         } catch (UniqueConstraintViolationException $exception) {
