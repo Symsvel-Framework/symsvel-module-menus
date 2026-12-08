@@ -49,6 +49,10 @@ final class NativeMenuStoreTest extends TestCase
             'app'=>['shell.sidebar','shell.main','shell.footer'],
             'front'=>['shell.main','shell.footer'],
         ], (new NativeMenuSlots('https://app.example.test','https://front.example.test'))->available());
+        self::assertSame(['bo'=>['shell.sidebar'],'app'=>['shell.sidebar','shell.main','shell.footer']],
+            (new NativeMenuSlots('https://app.example.test'))->available());
+        self::assertSame(['bo'=>['shell.sidebar'],'front'=>['shell.main','shell.footer']],
+            (new NativeMenuSlots('', 'https://front.example.test'))->available());
         self::assertNull($this->store->find('bo','shell.topbar'));
         self::assertNull($this->store->find('app','shell.topbar'));
         self::assertNull($this->store->find('front','custom'));
@@ -110,6 +114,28 @@ final class NativeMenuStoreTest extends TestCase
         self::assertNotSame($legacy,$this->placements->find('front','shell.main')['menu_id']);
         self::assertSame($legacy,$this->placements->find('front','shell.footer')['menu_id']);
         self::assertSame(self::items(),$this->menus->find($legacy)['items']);
+    }
+
+    public function testSharedCanonicalTreeCannotMutateAnotherSlot(): void
+    {
+        $id = $this->menus->create('front','shell.main');
+        $this->menus->replaceTree($id,0,self::items());
+        $this->placements->assign('front','shell.main',$id,0);
+        $this->placements->assign('front','shell.footer',$id,0);
+        try {
+            $this->store->save('front','shell.main',1,1,true,[]);
+            self::fail('Expected shared tree conflict.');
+        } catch (\DomainException) {}
+        self::assertSame(self::items(),$this->menus->find($id)['items']);
+        self::assertSame($id,$this->placements->find('front','shell.footer')['menu_id']);
+    }
+
+    public function testFourLetterDataLabelsAreRetained(): void
+    {
+        $items = self::items();
+        $items[0]['labels']['abcd'] = 'Localized';
+        $this->store->save('front','shell.main',0,0,true,$items);
+        self::assertSame('Localized',$this->store->find('front','shell.main')['items'][0]['labels']['abcd']);
     }
 
     public function testConflictingCanonicalAndLegacyAssignmentsAreNotSilentlyOverwritten(): void
