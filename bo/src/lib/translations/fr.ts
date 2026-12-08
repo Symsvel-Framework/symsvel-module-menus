@@ -85,5 +85,13 @@ export default {
   "enabled": "Menu activé",
   "disabledHint": "Le menu est désactivé. Son organisation est conservée.",
   "contentHint": "Les liens rédactionnels seront associés depuis les articles et rubriques. Leur position se règle ici.",
-  "legacyTopbar": "Une ancienne barre supérieure App contient une organisation distincte. Elle est conservée mais n’est plus affichée. Sa reprise doit être validée avant la publication stable."
+  "legacyTopbar": "Une ancienne barre supérieure App contient une organisation distincte. Elle est conservée mais n’est plus affichée. Sa reprise doit être validée avant la publication stable.",
+  "membership": {
+    "title": "Menus associés",
+    "hint": "Sélectionnez les menus qui doivent proposer ce contenu. Réglez son emplacement dans Menus. La publication reste indépendante.",
+    "createFirst": "Enregistrez d’abord le contenu pour sélectionner ses menus.",
+    "inactive": "Menu désactivé",
+    "ineligible": "Destination non autorisée",
+    "save": "Enregistrer les associations"
+  }
 } as const;

@@ -85,5 +85,13 @@ export default {
   "enabled": "Menu enabled",
   "disabledHint": "The menu is disabled. Its composition is retained.",
   "contentHint": "Editorial links will be associated from articles and sections. Their position is managed here.",
-  "legacyTopbar": "A legacy App top bar contains a separate composition. It is retained but no longer displayed. Reconcile it before stable publication."
+  "legacyTopbar": "A legacy App top bar contains a separate composition. It is retained but no longer displayed. Reconcile it before stable publication.",
+  "membership": {
+    "title": "Associated menus",
+    "hint": "Select the menus that should link to this content. Set its position in Menus. Publication remains independent.",
+    "createFirst": "Save the content first to select its menus.",
+    "inactive": "Menu disabled",
+    "ineligible": "Destination not permitted",
+    "save": "Save associations"
+  }
 } as const;

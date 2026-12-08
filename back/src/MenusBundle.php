@@ -42,6 +42,11 @@ final class MenusBundle extends AbstractBundle
         $builder->register(ContentsPageLinks::class)
             ->setArgument(0, new Reference('SymSvel\Module\Contents\Publication\ContentExposure', ContainerInterface::NULL_ON_INVALID_REFERENCE));
         $builder->setAlias(PublicPageLinks::class, ContentsPageLinks::class);
+        $builder->register(\SymSvel\Module\Menus\Navigation\ContentsMenuEligibility::class)
+            ->setArgument(0, new Reference('SymSvel\\Module\\Contents\\Publication\\ContentExposure', ContainerInterface::NULL_ON_INVALID_REFERENCE));
+        $builder->setAlias(\SymSvel\Module\Menus\Navigation\EditorialMenuEligibility::class, \SymSvel\Module\Menus\Navigation\ContentsMenuEligibility::class);
+        $builder->register(\SymSvel\Module\Menus\Navigation\EditorialMenuMembership::class)->setAutowired(true);
+        $builder->register(\SymSvel\Module\Menus\Controller\ContentMenuController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(PublicMenuResolver::class)->setAutowired(true);
         $builder->register(ResolvedMenuPresentation::class)->setAutowired(true);
         $builder->register(AuthenticatedMenuResolver::class)->setAutowired(true);
