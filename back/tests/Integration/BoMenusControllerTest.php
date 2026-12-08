@@ -138,7 +138,7 @@ final class BoMenusControllerTest extends TestCase
         $routes = [];
         foreach ((new \ReflectionClass(BoMenusController::class))->getMethods() as $method) {
             foreach ($method->getAttributes(\Symfony\Component\Routing\Attribute\Route::class) as $attribute) {
-                $routes[] = $attribute->newInstance()->getName();
+                $routes[] = $attribute->getArguments()['name'] ?? null;
             }
         }
         sort($routes);
