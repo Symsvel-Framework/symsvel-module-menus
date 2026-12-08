@@ -25,3 +25,10 @@ test('native administration strings are present in FR and EN',()=>{
     for(const key of keys)assert.ok(dict[key],locale+':'+key);
   }
 });
+
+test('editorial metadata reuses the bounded Contents catalogue without editing content',()=>{
+  assert.match(source,/pageTitle\(editorial,locale\)/);
+  assert.match(source,/boApi<\{data:Page\[\]\}>\('\/apibo\/contents'/);
+  assert.match(source,/result\.length===100/);
+  assert.match(source,/loadPages\(pageCursor\)/);
+});

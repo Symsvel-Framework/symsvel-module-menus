@@ -18,6 +18,7 @@ export function label(language:string|null,key:string):string {
 }
 export function definitionLabel(language:string|null,definition:Definition):string {
   const key=definition.adminLabelKey??definition.labelKey;
+  if(key.startsWith('bo.menus.'))return label(language,key.slice('bo.menus.'.length));
   return key.startsWith('bo.') ? generatedTranslation(language,key) ?? definition.key : definition.key;
 }
 export function errorKey(error:unknown):string {

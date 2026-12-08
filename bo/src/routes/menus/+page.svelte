@@ -7,6 +7,7 @@
   import Button from '../../../../components/Button.svelte';
   import Alert from '../../../../components/Alert.svelte';
   import { scopes, label, definitionLabel, errorKey, type Scope, type NativeDetail, type NativeDefinitions, type NativePlacement, type Language } from '../../presentation';
+  import { pageTitle, type Page } from '../../page-title';
   import { editableBoCatalogue, reconcileBoEditor } from '../../bo-editor';
   import { normalize, parents, depth, move, reparent, remove, append, canDrop, dropBranch, descendants, type DropPosition, type Item, type Kind } from '../../tree-editor';
 
@@ -17,6 +18,9 @@
   let baseline=$state('');
   let needsInitialSave=$state(false);
   let languages=$state<Language[]>([]);
+  let pages=$state<Page[]>([]);
+  let pageCursor=$state<string|null>(null);
+  let pagesUnavailable=$state(false);
   let scope=$state<Scope>('bo');
   let kind=$state<Kind>('group');
   let target=$state('');
@@ -56,10 +60,20 @@
     baseline=JSON.stringify({items,enabled:result.enabled});
     kind='group';target='';newLabel='';
   }
+  async function loadPages(after:string|null=null) {
+    if(!after){pages=[];pageCursor=null;pagesUnavailable=false;}
+    if(!items.some(item=>item.kind==='page'))return;
+    try {
+      const result=(await boApi<{data:Page[]}>('/apibo/contents'+(after?'?after='+encodeURIComponent(after):''))).data;
+      pages=after?[...pages,...result]:result;
+      pageCursor=result.length===100?result[99].id:null;
+    } catch { pagesUnavailable=true;pageCursor=null; }
+  }
   async function open(p:NativePlacement) {
     const result=(await boApi<{data:NativeDetail}>(endpoint(p))).data;
     scope=p.scope;
     apply(result);
+    await loadPages();
   }
   async function initialize() {
     definitions=(await boApi<{data:NativeDefinitions}>('/apibo/menus/native')).data;
@@ -120,7 +134,8 @@
   function display(item:Item) {
     if(protectedEntry(item))return catalogue.get(item.target??'')?.label[interfaceCode]??item.target??t('missing');
     const def=(item.kind==='route'?definitions.routes:definitions.blocks).find(value=>value.scope===scope&&value.key===item.target);
-    return item.labels[locale]||item.labels.en||(def?definitionLabel($uiLanguage,def):item.target)||t('kinds.'+item.kind);
+    const editorial=item.kind==='page'?pages.find(value=>value.id===item.target):undefined;
+    return item.labels[locale]||item.labels.en||(editorial?pageTitle(editorial,locale):def?definitionLabel($uiLanguage,def):item.target)||t('kinds.'+item.kind);
   }
   function updateLabel(item:Item,value:string) {
     if(protectedEntry(item)||locked)return;
@@ -174,6 +189,10 @@
       {#if detail.toggleable}
         <label class="toggle"><input type="checkbox" bind:checked={enabled} disabled={locked||!definitions.canToggle}/> {t('enabled')}</label>
         {#if !enabled}<p>{t('disabledHint')}</p>{/if}
+      {/if}
+      {#if items.some(item=>item.kind==='page'&&!pages.some(page=>page.id===item.target))}
+        {#if pagesUnavailable}<small>{t('pagesUnavailable')}</small>{/if}
+        {#if pageCursor}<Button variant="secondary" disabled={busy} onclick={()=>run(()=>loadPages(pageCursor))}>{t('morePages')}</Button>{/if}
       {/if}
       <small>{t('dragHint')}</small>
       {#if dragging!==null}
