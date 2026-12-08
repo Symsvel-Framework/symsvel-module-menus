@@ -1,3 +1,77 @@
-# Menus
+# Menus : administration / Administration
 
-Documentation admin.
+## FR
+
+### Autorisations et emplacements
+
+Dans le BO, la consultation de Menus exige `menus.list`, la création et la modification de l'arbre exigent `menus.edit`, l'affectation ou son retrait exige `menus.assign`. La liste de contenus rédactionnels exige également `contents.list` lorsque Contents est installé. Ces permissions ne donnent pas accès aux fonctionnalités ciblées par les liens.
+
+Les shells natifs déclarent huit emplacements :
+
+| Interface | Emplacements |
+| --- | --- |
+| BO | `shell.sidebar`, `shell.topbar` |
+| App authentifiée | `shell.sidebar`, `shell.topbar` |
+| App publique | `shell.main`, `shell.footer` |
+| Front | `shell.main`, `shell.footer` |
+
+L'App publique monte ses emplacements sur l'accueil, la politique de confidentialité et les pages rédactionnelles. Les emplacements d'interfaces absentes peuvent être préparés par anticipation. Un menu appartient à une seule interface et peut être affecté à plusieurs emplacements de cette interface.
+
+### Composer un menu
+
+1. Créer un menu avec une interface et une clé unique dans cette interface.
+2. Ouvrir le menu, choisir la langue des libellés, puis ajouter les entrées souhaitées : Page, Route, Bloc de module, Lien externe, Groupe ou Séparateur.
+3. Choisir la référence déclarée pour une route ou un bloc. Pour une page Contents, choisir son identité stable ; le titre rédactionnel de travail affiché dans le BO ne garantit pas sa publication. Une page publique doit avoir une révision publiée dans la langue demandée et une diffusion autorisée vers l'interface. Les pages Contents ne sont pas résolues dans le BO.
+4. Saisir les libellés personnalisés par langue si nécessaire. Les groupes et liens externes nécessitent un libellé. Les liens externes acceptent HTTP(S) absolu, sans identifiants. Les routes et pages peuvent conserver le libellé issu de leur déclaration ou de la publication.
+5. Organiser l'arborescence par glisser-déposer (avant, après, dans un parent ou à la racine), par les boutons de déplacement ou par le sélecteur de parent. Un bloc de module se déplace en entier : son propriétaire contrôle ses entrées internes. Les cycles et enfants de blocs modulaires ou séparateurs sont refusés. Le retrait d'une branche retire également ses descendants de l'arbre.
+6. Enregistrer l'arborescence. Les changements ne sont pas effectifs avant l'enregistrement. Si un autre administrateur a modifié le menu, recharger la version enregistrée avant de recommencer ; les modifications non enregistrées sont perdues.
+
+### Affecter et vérifier
+
+Dans les emplacements du menu, affecter le menu à la zone souhaitée puis vérifier le rendu sur l'interface et avec un compte disposant des droits représentatifs. Retirer une affectation ne supprime pas le menu. Les changements de configuration sont des données runtime, sans rebuild nécessaire pour modifier les arbres ou leurs affectations. L'ajout d'un nouveau module ou d'une nouvelle déclaration de code suit néanmoins le cycle d'installation habituel.
+
+Le serveur filtre les routes BO selon les ACL natives et le shell filtre encore selon les sondes d'accès des modules installés. L'App publique ne présente pas les routes réservées à une session. Un lien de menu ne constitue jamais une autorisation d'accès à la cible. Les routes App déclarées comme authentifiées sont destinées à tout utilisateur actif ; les contrôles métier restent dans le module cible.
+
+Le BO préserve le tableau de bord, les accès autorisés à Paramètres et Menus, les alertes, le profil, la documentation et la déconnexion. Sans menu exploitable ou en maintenance fonctionnelle, la navigation native reste disponible. Les accès système App et les commandes GDPR restent également indépendants. Une référence devenue indisponible peut rester enregistrée pour une future remise en service ; elle n'accorde aucun accès. Les groupes ou blocs sans entrée visible sont masqués.
+
+### Langues
+
+La langue publique de la page rédactionnelle ou la langue UI normalisée sélectionne le menu. Les libellés personnalisés utilisent la langue exacte puis l'anglais ; les libellés techniques utilisent les dictionnaires natifs et leur repli anglais. Une page sans publication dans la langue exacte n'est pas remplacée par une autre traduction. Vérifier les libellés FR et EN avant mise en service.
+
+## EN
+
+### Permissions and placements
+
+BO Menus requires `menus.list` to read, `menus.edit` to create or edit trees, and `menus.assign` to assign or clear placements. The editorial content catalogue also requires `contents.list` when Contents is installed. These permissions do not authorize the linked features.
+
+Native shells declare eight placements:
+
+| Interface | Placements |
+| --- | --- |
+| BO | `shell.sidebar`, `shell.topbar` |
+| Authenticated App | `shell.sidebar`, `shell.topbar` |
+| Public App | `shell.main`, `shell.footer` |
+| Front | `shell.main`, `shell.footer` |
+
+Public App mounts these placements on home, privacy and editorial pages. Placements for absent interfaces can be configured ahead of installation. Each menu belongs to one interface and may be assigned to several placements within that interface.
+
+### Compose a menu
+
+1. Create a menu with an interface and a key unique within it.
+2. Open it, select a label language and add entries: Page, Route, Module block, External link, Group or Separator.
+3. Select a declared route/block reference. For a Contents page, select its stable identity; a working editorial title displayed in BO does not imply publication. A public page requires an exact-language published revision and exposure to that interface. Contents pages are not resolved in BO.
+4. Enter localized custom labels where needed. Groups and external links require a label. External links accept absolute HTTP(S) URLs without credentials. Routes and pages may use their declared or published label.
+5. Arrange the tree with drag-and-drop (before, after, inside a parent or at root), movement buttons or the parent selector. A module block moves as a whole; its owner controls internal entries. Cycles and children of module blocks/separators are rejected. Removing a branch also removes its descendants from the tree.
+6. Save the tree. Changes take effect only after saving. If another administrator has changed the menu, reload the saved version before resuming; unsaved edits are lost.
+
+### Assign and verify
+
+Assign the menu to the desired placement, then verify its rendering in the target interface with a representative account. Clearing an assignment does not delete the menu. Configuration changes are runtime data: tree and placement edits do not require a rebuild. Installing a new module or new code declaration still follows the normal installation lifecycle.
+
+The server filters BO routes through native ACLs and the shell also filters using installed module access probes. Public App does not show session-only routes. A menu link never grants access to the target. Authenticated App route declarations are intended for all active users; business access checks remain in the owning feature.
+
+BO preserves Dashboard, authorized Settings and Menus access, alerts, profile, documentation and logout. Missing/unusable menus or functional maintenance retain native navigation. App system access and GDPR controls remain independent. Unavailable references may be retained for later recovery but never grant access. Groups or blocks with no visible entry are hidden.
+
+### Languages
+
+The editorial page's public language or normalized UI language selects the menu. Custom labels use the exact language then English; technical labels use native dictionaries and their English fallback. A page missing an exact-language publication is not replaced by another translation. Verify both FR and EN labels before deployment.

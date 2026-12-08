@@ -1,0 +1,23 @@
+# ADR 0001: Navigation composition / Composition de la navigation
+
+Status / Statut: proposed for review / proposé pour revue.
+
+## FR
+
+Menus porte la composition et le positionnement de la navigation, indépendamment de Contents et des modules métier. Les hôtes déclarent les emplacements disponibles ; les modules déclarent leurs blocs, leurs routes et les conditions d'accès. L'administrateur positionne le bloc complet, sans modifier son arborescence interne. Les pages sont référencées par identité stable.
+
+L'arborescence administrable repose sur un parent et une position par entrée, dans un menu donné. La première brique pure valide les identifiants, les types, les parents, les positions distinctes parmi les frères, les cycles et les blocs modulaires indivisibles. Un séparateur ne peut pas avoir d'enfant. Le niveau est dérivé, non persisté. Les entrées internes d'un bloc sont résolues par son propriétaire et ne figurent pas dans cet arbre.
+
+Le catalogue existant de navigation BO, ses sondes ACL et les alertes doivent être préservés. Les hôtes restent propriétaires du rendu, des emplacements et des accès système de secours ; le mode maintenance ne doit pas être contourné. Le stockage, la résolution des références, la disponibilité, les ACL serveur, le multilingue et les écritures atomiques seront qualifiés séparément. FR/EN et fallback EN sont obligatoires pour les interfaces ; les libellés éditoriaux localisés sont des données runtime.
+
+## EN
+
+Menus owns navigation composition and positioning, independently of Contents and business modules. Hosts declare available placements; modules declare their blocks, routes and access conditions. Administrators position whole blocks without editing their internal trees. Pages are referenced by stable identity.
+
+An editable tree uses a parent and position for each entry in one menu. The initial pure primitive validates identifiers, kinds, parents, distinct sibling positions, cycles and indivisible module blocks. Separators cannot have children. Depth is derived, not stored. Internal block entries are resolved by their owner and are not part of this tree.
+
+The existing BO navigation catalogue, ACL probes and alerts must be preserved. Hosts own rendering, placements and recovery access; maintenance must not be bypassed. Persistence, reference resolution, availability, server ACL checks, localization and atomic writes require separate qualification. Native interfaces must be bilingual FR/EN with English fallback; localized editorial labels are runtime data.
+
+## Validation / Qualification
+
+Unit tests exercise tree invariants and deterministic traversal. This lot adds no schema, API, UI, native manifest integration or authorization changes. Four-database tests, assembled CI and user-approved local crash tests remain mandatory before release.

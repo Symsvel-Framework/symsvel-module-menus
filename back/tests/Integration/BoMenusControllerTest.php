@@ -1,0 +1,294 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SymSvel\Module\Menus\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\ORMSetup;
+use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\Persistence\ManagerRegistry;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use SymSvel\Module\Acls\Access\BoAccessGate;
+use SymSvel\Module\Acls\Access\BoAccessDecision;
+use SymSvel\Module\Menus\Controller\BoMenusController;
+use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
+use SymSvel\Module\Menus\Declaration\NavigationDefinitionProvider;
+use SymSvel\Module\Menus\Declaration\NavigationPlacement;
+use SymSvel\Module\Menus\Declaration\NavigationRoute;
+use SymSvel\Module\Menus\Declaration\NavigationBlock;
+use SymSvel\Module\Menus\Navigation\PublicMenuResolver;
+use SymSvel\Module\Menus\Navigation\PublicPageLinks;
+use SymSvel\Module\Menus\Navigation\ContentsPageLinks;
+use SymSvel\Module\Menus\Navigation\MenuProjection;
+use SymSvel\Module\Menus\Controller\PublicMenusController;
+use SymSvel\Module\Menus\Persistence\MenuRepository;
+use SymSvel\Module\Menus\Persistence\PlacementRepository;
+use SymSvel\Module\Languages\Service\LanguageCatalog;
+use SymSvel\Module\Languages\Service\LanguagesSettingDefinitionProvider;
+use SymSvel\Module\Settings\Entity\Setting;
+use SymSvel\Module\Settings\Repository\SettingRepository;
+use SymSvel\Module\Settings\Service\SettingKeyQualifier;
+use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\SettingRegistry;
+use SymSvel\Module\Settings\Service\SettingSecretCipher;
+
+final class BoMenusControllerTest extends TestCase
+{
+    private Connection $connection;
+    private Connection $languageDb;
+    private MenuRepository $repository;
+    private PlacementRepository $placements;
+    private BoMenusController $controller;
+    private array $grants = [];
+    private LanguageCatalog $languages;
+
+    protected function setUp(): void
+    {
+        $this->connection = DatabaseFixture::connect();
+        DatabaseFixture::migrate($this->connection);
+        $this->repository = new MenuRepository($this->connection);
+        [$languages, , $this->languageDb] = $this->services();
+        $languages->initializePrimary('fr');
+        $this->languages = $languages;
+        $languages->update('en', false, true);
+        $gate = $this->createStub(BoAccessGate::class);
+        $gate->method('check')->willReturnCallback(fn (Request $request, string $resource, string $action) =>
+            $resource === 'menus' && in_array($action, $this->grants, true)
+                ? new BoAccessDecision(200, 1, 'ROLE_DEV') : new BoAccessDecision(403));
+        $provider = new class implements NavigationDefinitionProvider {
+            public function definitions(): iterable
+            {
+                yield new NavigationPlacement('front', 'main', 'bo.menus.main');
+                yield new NavigationRoute('front', 'project.home', 'front.project.home');
+            }
+        };
+        $catalogue = new NavigationCatalogue([$provider]);
+        $this->placements = new PlacementRepository($this->connection, $catalogue);
+        $this->controller = new BoMenusController($gate, $this->repository, $catalogue, $this->placements, $languages);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->languageDb)) $this->languageDb->close();
+        if (isset($this->connection)) DatabaseFixture::close($this->connection);
+    }
+
+    public function testIndependentPermissionsAndDeclaredReferences(): void
+    {
+        $request = self::request(['scope' => 'front', 'key' => 'resources']);
+        self::assertSame(403, $this->controller->create($request)->getStatusCode());
+        $this->grants = ['edit', 'list'];
+        $created = $this->controller->create($request);
+        self::assertSame(201, $created->getStatusCode());
+        $id = json_decode($created->getContent(), true)['data']['id'];
+        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'missing.route', 'labels' => []];
+        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
+        $item['target'] = 'project.home';
+        $item['labels'] = ['de' => 'Start'];
+        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
+        $item['labels'] = ['en' => 'Home'];
+        $save = self::request(['generation' => 0, 'items' => [$item]]);
+        self::assertSame(200, $this->controller->replaceTree($save, $id)->getStatusCode());
+        self::assertSame(409, $this->controller->replaceTree($save, $id)->getStatusCode());
+        $assign = self::request(['generation' => 0, 'menu_id' => $id]);
+        self::assertSame(403, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
+        $this->grants = ['assign'];
+        self::assertSame(200, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
+        self::assertSame(403, $this->controller->detail(Request::create('/'), $id)->getStatusCode());
+        self::assertSame($id, $this->placements->find('front', 'main')['menu_id']);
+    }
+
+    public function testExistingUnavailableReferenceCanBeReorderedWithoutReintroducingIt(): void
+    {
+        $id = $this->repository->create('front', 'old');
+        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'removed.route', 'labels' => ['de' => 'Alt']];
+        $this->repository->replaceTree($id, 0, [$item]);
+        $this->grants = ['edit'];
+        $item['position'] = 1;
+        self::assertSame(200, $this->controller->replaceTree(self::request(['generation' => 1, 'items' => [$item]]), $id)->getStatusCode());
+        $item['id'] = 2;
+        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 2, 'items' => [$item]]), $id)->getStatusCode());
+        self::assertSame(1, $this->repository->find($id)['items'][0]['id']);
+    }
+
+    public function testPublicResolutionHidesPrivateRoutesAndOrphanPages(): void
+    {
+        $provider = new class implements NavigationDefinitionProvider {
+            public function definitions(): iterable
+            {
+                yield new NavigationPlacement('front', 'main', 'bo.menus.main');
+                yield new NavigationRoute('front', 'project.home', 'front.project.home', '/');
+                yield new NavigationRoute('front', 'project.private', 'front.project.private');
+                yield new NavigationRoute('app', 'project.other', 'app.project.other', '/other');
+                yield new NavigationBlock('front', 'project.block', 'front.project.block', [
+                    ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'project.home','labelKey'=>null],
+                    ['id'=>2,'parent'=>null,'position'=>1,'kind'=>'route','target'=>'project.private','labelKey'=>null],
+                ]);
+            }
+        };
+        $catalogue = new NavigationCatalogue([$provider]);
+        $placements = new PlacementRepository($this->connection, $catalogue);
+        $menu = $this->repository->create('front', 'public');
+        $page = str_repeat('a',32);
+        $missing = str_repeat('b',32);
+        $items = [];
+        foreach ([['route','project.private'],['route','project.home'],['module','project.block'],['page',$page],['page',$missing],['route','project.other'],['external','https://example.com']] as $i => [$kind,$target]) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>$kind,'target'=>$target,'labels'=>$kind==='external'?['en'=>'External']:[]];
+        }
+        $this->repository->replaceTree($menu,0,$items);
+        $links = new class($page) implements PublicPageLinks {
+            public function __construct(private string $id) {}
+            public function resolve(string $scope, string $locale, array $ids): array
+            {
+                return [$this->id=>['title'=>'Aide publiée','slug'=>'aide']];
+            }
+        };
+        $resolver = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),$links,$this->languages);
+        $controller = new PublicMenusController($resolver);
+        self::assertSame([], $resolver->resolve('front','fr','main'));
+        $placements->assign('front','main',$menu,0);
+        $response = $controller->placement('front','fr','main');
+        self::assertSame(200,$response->getStatusCode());
+        self::assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $data = json_decode($response->getContent(),true)['data'];
+        self::assertSame([2,3,4,7],array_column($data,'id'));
+        self::assertSame('/', $data[0]['href']);
+        self::assertSame([1],array_column($data[1]['block'],'id'));
+        self::assertSame('/pages/fr/aide',$data[2]['href']);
+        self::assertSame('Aide publiée',$data[2]['label']);
+        self::assertSame('External',$data[3]['label']);
+        self::assertStringNotContainsString($missing,$response->getContent());
+        self::assertSame(404,$controller->placement('front','en','main')->getStatusCode());
+        self::assertSame(404,$controller->placement('app','fr','main')->getStatusCode());
+        $without = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
+        self::assertSame([2,3,7],array_column($without->resolve('front','fr','main'),'id'));
+        self::assertCount(7,$this->repository->find($menu)['items']);
+    }
+
+    public function testAuthenticatedNavigationUsesIdentityAndNativePermissionsWithoutMenusManagementGrant(): void
+    {
+        $contract = getenv('SYMSVEL_AUTH_CONTRACT_DIR');
+        if (!interface_exists(\SymSvel\Module\Auth\Identity\RequestPrincipalResolver::class) && is_string($contract) && $contract !== '') {
+            require_once $contract.'/Token/TokenSubject.php';
+            require_once $contract.'/Identity/RequestPrincipalResolver.php';
+        }
+        if (!interface_exists(\SymSvel\Module\Auth\Identity\RequestPrincipalResolver::class)) {
+            self::markTestSkipped('Auth request contract is not installed.');
+        }
+        $provider = new class implements NavigationDefinitionProvider {
+            public function definitions(): iterable
+            {
+                yield new NavigationPlacement('bo','sidebar','bo.menus.sidebar');
+                yield new NavigationPlacement('app','sidebar','bo.menus.sidebar');
+                yield new NavigationRoute('bo','project.allowed','bo.project.allowed',authenticatedPath:'/allowed',boResource:'project',boAction:'list');
+                yield new NavigationRoute('bo','project.denied','bo.project.denied',authenticatedPath:'/denied',boResource:'project',boAction:'edit');
+                yield new NavigationRoute('app','project.account','app.project.account',authenticatedPath:'/account');
+                yield new NavigationRoute('app','project.public','app.project.public','/public');
+                yield new NavigationRoute('app','project.undeclared','app.project.undeclared');
+                yield new NavigationBlock('bo','project.block','bo.project.block',[
+                    ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'project.allowed','labelKey'=>null],
+                    ['id'=>2,'parent'=>null,'position'=>1,'kind'=>'route','target'=>'project.denied','labelKey'=>null],
+                ]);
+            }
+        };
+        $catalogue = new NavigationCatalogue([$provider]);
+        $placements = new PlacementRepository($this->connection,$catalogue);
+        $gate = $this->createStub(BoAccessGate::class);
+        $gate->method('check')->willReturnCallback(static fn (Request $request,string $resource,string $action) =>
+            $resource==='project' && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
+        $identity = new class implements \SymSvel\Module\Auth\Identity\RequestPrincipalResolver {
+            public function resolveRequest(Request $request,string $context,\DateTimeImmutable $now): ?\SymSvel\Module\Auth\Token\TokenSubject
+            {
+                return $request->headers->get('X-Test-Context') === $context
+                    ? new \SymSvel\Module\Auth\Token\TokenSubject($context,7) : null;
+            }
+        };
+        $presentation = new \SymSvel\Module\Menus\Navigation\ResolvedMenuPresentation($catalogue,new MenuProjection($catalogue),new ContentsPageLinks());
+        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate);
+        $api = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver,$identity);
+        $request = Request::create('/');
+        self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
+        $request->headers->set('X-Test-Context','bo');
+        self::assertSame(401,$api->app($request,'fr','sidebar')->getStatusCode());
+        self::assertSame(['configured'=>false,'items'=>[]],json_decode($api->bo($request,'fr','sidebar')->getContent(),true)['data']);
+        $id = $this->repository->create('bo','runtime');
+        $items = [];
+        foreach ([['route','project.allowed'],['route','project.denied'],['module','project.block'],['page',str_repeat('a',32)]] as $i => [$kind,$target]) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>$kind,'target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($id,0,$items);
+        $placements->assign('bo','sidebar',$id,0);
+        $response = $api->bo($request,'fr','sidebar');
+        self::assertSame(200,$response->getStatusCode());
+        self::assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $data = json_decode($response->getContent(),true)['data'];
+        self::assertTrue($data['configured']);
+        self::assertSame([1,3],array_column($data['items'],'id'));
+        self::assertSame(['/allowed'],array_column($data['items'][1]['block'],'href'));
+        self::assertStringNotContainsString('project.denied',$response->getContent());
+        $app = $this->repository->create('app','runtime');
+        $items = [];
+        foreach (['project.account','project.public','project.undeclared'] as $i=>$target) {
+            $items[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>'route','target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($app,0,$items);
+        $placements->assign('app','sidebar',$app,0);
+        $request->headers->set('X-Test-Context','app');
+        self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
+        self::assertSame(['/account','/public'],array_column(json_decode($api->app($request,'fr','sidebar')->getContent(),true)['data']['items'],'href'));
+        $public = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
+        self::assertSame(['/public'],array_column($public->resolve('app','fr','sidebar'),'href'));
+        $without = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver);
+        self::assertSame(503,$without->app($request,'fr','sidebar')->getStatusCode());
+    }
+
+    private static function request(array $data): Request
+    {
+        return Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    /** @return array{LanguageCatalog, SettingManager, Connection} */
+    private function services(): array
+    {
+        if (!extension_loaded('pdo_sqlite')) self::markTestSkipped('pdo_sqlite required.');
+        $config = ORMSetup::createAttributeMetadataConfiguration(
+            paths: [dirname((new \ReflectionClass(Setting::class))->getFileName())],
+            isDevMode: true,
+        );
+        $config->enableNativeLazyObjects(true);
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $em = new EntityManager($connection, $config);
+        (new SchemaTool($em))->createSchema([$em->getClassMetadata(Setting::class)]);
+
+        $schema = new Schema();
+        $table = $schema->createTable('symsvel_languages');
+        $table->addColumn('iso_code', 'string', ['length' => 20]);
+        $table->addColumn('name', 'string', ['length' => 150]);
+        $table->addColumn('active', 'boolean', ['default' => false]);
+        $table->addColumn('pre_open', 'boolean', ['default' => false]);
+        $table->setPrimaryKey(['iso_code']);
+        foreach ($schema->toSql($connection->getDatabasePlatform()) as $sql) {
+            $connection->executeStatement($sql);
+        }
+        foreach (['de' => 'Deutsch', 'en' => 'English', 'fr' => 'français'] as $code => $name) {
+            $connection->insert('symsvel_languages', [
+                'iso_code' => $code, 'name' => $name, 'active' => false, 'pre_open' => false,
+            ]);
+        }
+
+        $doctrineRegistry = $this->createMock(ManagerRegistry::class);
+        $doctrineRegistry->method('getManagerForClass')->with(Setting::class)->willReturn($em);
+        $registry = new SettingRegistry([]);
+        $registry->registerOwned(new LanguagesSettingDefinitionProvider(), 'languages', new SettingKeyQualifier());
+        $settings = new SettingManager($registry, new SettingRepository($doctrineRegistry), $em,
+            new SettingSecretCipher('test-secret'));
+        return [new LanguageCatalog($connection, $settings), $settings, $connection];
+    }
+
+
+}
