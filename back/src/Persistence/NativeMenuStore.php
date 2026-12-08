@@ -72,6 +72,14 @@ final readonly class NativeMenuStore
                     $expected = 0;
                 } else {
                     $id = $canonical['id'];
+                    // A legacy assignment may still share even a canonical key.
+                    // Refuse to alter another slot indirectly until it is reconciled.
+                    if ((int) $this->connection->fetchOne(
+                        'SELECT COUNT(*) FROM symsvel_menu_placements WHERE menu_id = ? AND NOT (menu_scope = ? AND placement_key = ?)',
+                        [$id, $scope, $key],
+                    ) !== 0) {
+                        throw new \DomainException('menus.placement.conflict');
+                    }
                     $expected = $generation;
                 }
                 $nextPlacement = $this->placements->assign($scope, $key, $enabled ? $id : null, $placementGeneration);
