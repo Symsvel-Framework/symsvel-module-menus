@@ -75,3 +75,34 @@ BO preserves Dashboard, authorized Settings and Menus access, alerts, profile, d
 ### Languages
 
 The editorial page's public language or normalized UI language selects the menu. Custom labels use the exact language then English; technical labels use native dictionaries and their English fallback. A page missing an exact-language publication is not replaced by another translation. Verify both FR and EN labels before deployment.
+
+
+## Reprise des emplacements natifs (chantier draft) / Native slots redesign (draft)
+
+FR : la future administration expose directement la sidebar BO, les trois menus App et les deux menus Front lorsque ces interfaces existent. La lecture nécessite menus.list ; la modification menus.edit ; changer l'activation App nécessite également menus.assign. Désactiver App conserve son arbre. BO et Front ne sont pas désactivables. L'interface actuelle reste transitoirement en place sur la branche de travail ; ce contrat n'est pas encore une fonctionnalité livrée.
+
+EN: the new administration exposes the BO sidebar, three App menus and two Front menus when installed. Read requires menus.list; edit requires menus.edit; changing App activation also requires menus.assign. Disabling App retains its tree. BO and Front cannot be disabled. The existing UI remains temporarily on the working branch; this is not yet a delivered feature.
+
+
+## Nouvelle page de gestion / New administration page
+
+FR : sélectionner BO, App ou Front (selon les composants installés), puis l'emplacement natif. BO : déplacer les entrées natives et ajouter groupes/séparateurs ; ne pas créer de route ni modifier les libellés natifs. App : choisir sidebar, navigation principale ou footer et activer/désactiver sans perte des items. Front : navigation principale et footer. Les boutons de déplacement et le choix de parent complètent le glisser-déposer. Le bandeau Languages distingue langue d'interface et langue d'édition ; la structure est commune aux langues. Enregistrer ou recharger avant de changer de menu. Les associations de contenu seront ajoutées dans la reprise Contents.
+
+EN: select BO, App or Front (installed components only), then a fixed slot. BO: reorder native entries and add groups/separators; no arbitrary routes or native-label changes. App: sidebar, main or footer, with activation preserving items. Front: main and footer. Move buttons and parent selection complement drag and drop. The native language banner separates interface and editing languages; structure is shared. Save or reload before switching menus. Content association follows in the Contents redesign.
+
+
+FR : si une ancienne barre supérieure App distincte est détectée, le menu principal présente un avertissement. L'ancien arbre est conservé sans fusion automatique ; décider sa reprise avant la publication stable. EN: a distinct old App top bar triggers a warning in the main editor. The original tree is retained without automatic merging; reconcile before stable publication.
+
+FR : aucune création ni affectation arbitraire de menu n'est accessible par API. EN: arbitrary menu creation and assignment are no longer available through the API.
+
+
+## Associations rédactionnelles / Editorial memberships
+
+FR : GET/PUT /apibo/menus/content/{id} est propriétaire Menus. Le service optionnel ContentsMenuEligibility réutilise ContentExposure.settings() sans dépendance Composer ; identifiant inconnu ou service absent donne 404. Lecture menus:list + contents:list ; écriture menus:edit + contents:edit du même principal. Chaque sélection contient scope/key/selected/generation/placementGeneration pour tous les emplacements App/Front installés, y compris désactivés ; BO exclu. Écriture atomique, aucune activation implicite ; nouvelle association à la racine, conservation des positions existantes, retrait du lien seul (enfants remontés au parent), publication indépendante. ContentMenuSelector.svelte est fourni par Menus, non encore monté dans Contents. Le contenu doit disposer d'un ID avant l'enregistrement des associations ; l'orchestration de création reste au chantier Contents. Tests sur quatre BDD, qualification assemblée et intégration future requises.
+
+EN: Menus owns GET/PUT /apibo/menus/content/{id}. Optional ContentsMenuEligibility reuses ContentExposure.settings() without a Composer dependency; unknown content or missing service returns 404. Read requires menus:list and contents:list; write requires menus:edit and contents:edit for the same principal. Selection includes scope/key/selected/generation/placementGeneration for all installed App/Front slots, including disabled ones; BO excluded. Atomic write, no implicit activation; append at root, retain existing positions, remove only matching links (promote children), independent publication. Menus provides ContentMenuSelector.svelte, not yet mounted in Contents. The content must have an ID before membership save; creation orchestration belongs to the later Contents work. Four-database tests, assembled qualification and future integration required.
+
+
+FR : l'éditeur Menus réutilise le catalogue BO de titres Contents, paginé par 100, uniquement lorsqu'un arbre contient des références éditoriales. Les titres suivent la langue de traduction exacte ; en cas de catalogue indisponible ou de titre absent, la référence stable reste visible et conservée. Le bouton de pagination permet de retrouver les autres titres sans lecture globale non bornée. Aucun accès Contents supplémentaire en BO sidebar. Les intitulés des emplacements natifs utilisent les dictionnaires Menus FR/EN si les traductions générées sont absentes.
+
+EN: the Menus editor reuses the existing BO Contents title catalogue, paginated by 100, only for trees containing editorial references. Titles follow the exact translation locale; missing or inaccessible metadata retains the stable reference. Pagination retrieves further titles without an unbounded catalogue read. No additional Contents access for the BO sidebar. Native placement labels fall back to the FR/EN Menus dictionaries when generated translations are missing.

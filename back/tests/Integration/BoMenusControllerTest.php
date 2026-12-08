@@ -17,6 +17,13 @@ use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Acls\Access\BoAccessDecision;
 use SymSvel\Module\Menus\Controller\BoMenusController;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
+use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
+use SymSvel\Module\Menus\Declaration\NativeBoReferences;
+use SymSvel\Module\Acls\Permission\PermissionCatalog;
+use SymSvel\Module\Acls\Permission\PermissionDefinition;
+use SymSvel\Module\Acls\Permission\PermissionProviderInterface;
+use SymSvel\Module\Menus\Declaration\NativeShellNavigationProvider;
+use SymSvel\Module\Menus\Persistence\NativeMenuStore;
 use SymSvel\Module\Menus\Declaration\NavigationDefinitionProvider;
 use SymSvel\Module\Menus\Declaration\NavigationPlacement;
 use SymSvel\Module\Menus\Declaration\NavigationRoute;
@@ -46,6 +53,7 @@ final class BoMenusControllerTest extends TestCase
     private BoMenusController $controller;
     private array $grants = [];
     private LanguageCatalog $languages;
+    private NativeBoReferences $nativeReferences;
 
     protected function setUp(): void
     {
@@ -67,9 +75,20 @@ final class BoMenusControllerTest extends TestCase
                 yield new NavigationRoute('front', 'project.home', 'front.project.home');
             }
         };
-        $catalogue = new NavigationCatalogue([$provider]);
+        $catalogue = new NavigationCatalogue([$provider, new NativeShellNavigationProvider([
+            'SettingsBundle' => 'SymSvel\\Module\\Settings\\SettingsBundle',
+        ])]);
         $this->placements = new PlacementRepository($this->connection, $catalogue);
-        $this->controller = new BoMenusController($gate, $this->repository, $catalogue, $this->placements, $languages);
+        $slots = new NativeMenuSlots('https://app.example.test', 'https://front.example.test');
+        $native = new NativeMenuStore($this->connection, $this->repository, $this->placements, $slots);
+        $this->nativeReferences = new NativeBoReferences(new PermissionCatalog([new class implements PermissionProviderInterface {
+            public function permissions(): iterable {
+                yield new PermissionDefinition('settings','list','Settings');
+                yield new PermissionDefinition('future_module','list','Future');
+                yield new PermissionDefinition('technical_only','list','Technical',true);
+            }
+        }]));
+        $this->controller = new BoMenusController($gate, $catalogue, $languages, $slots, $native, $this->nativeReferences);
     }
 
     protected function tearDown(): void
@@ -80,40 +99,135 @@ final class BoMenusControllerTest extends TestCase
 
     public function testIndependentPermissionsAndDeclaredReferences(): void
     {
-        $request = self::request(['scope' => 'front', 'key' => 'resources']);
-        self::assertSame(403, $this->controller->create($request)->getStatusCode());
-        $this->grants = ['edit', 'list'];
-        $created = $this->controller->create($request);
-        self::assertSame(201, $created->getStatusCode());
-        $id = json_decode($created->getContent(), true)['data']['id'];
-        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'missing.route', 'labels' => []];
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
-        $item['target'] = 'project.home';
-        $item['labels'] = ['de' => 'Start'];
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
-        $item['labels'] = ['en' => 'Home'];
-        $save = self::request(['generation' => 0, 'items' => [$item]]);
-        self::assertSame(200, $this->controller->replaceTree($save, $id)->getStatusCode());
-        self::assertSame(409, $this->controller->replaceTree($save, $id)->getStatusCode());
-        $assign = self::request(['generation' => 0, 'menu_id' => $id]);
-        self::assertSame(403, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'missing.route','labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(403,$this->controller->index(Request::create('/'))->getStatusCode());
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $this->grants = ['edit','list'];
+        self::assertSame([],json_decode($this->controller->index(Request::create('/'))->getContent(),true)['data']);
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][0]['target'] = 'project.home';
+        $body['items'][0]['labels'] = ['de'=>'Start'];
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][0]['labels'] = ['en'=>'Home'];
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        self::assertSame(409,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
         $this->grants = ['assign'];
-        self::assertSame(200, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
-        self::assertSame(403, $this->controller->detail(Request::create('/'), $id)->getStatusCode());
-        self::assertSame($id, $this->placements->find('front', 'main')['menu_id']);
+        self::assertSame(403,$this->controller->nativeDetail(Request::create('/'),'front','shell.main')->getStatusCode());
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
     }
 
     public function testExistingUnavailableReferenceCanBeReorderedWithoutReintroducingIt(): void
     {
-        $id = $this->repository->create('front', 'old');
-        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'removed.route', 'labels' => ['de' => 'Alt']];
-        $this->repository->replaceTree($id, 0, [$item]);
+        $id = $this->repository->create('front','shell.main');
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'removed.route','labels'=>['de'=>'Alt']];
+        $this->repository->replaceTree($id,0,[$item]);
+        $this->placements->assign('front','shell.main',$id,0);
         $this->grants = ['edit'];
         $item['position'] = 1;
-        self::assertSame(200, $this->controller->replaceTree(self::request(['generation' => 1, 'items' => [$item]]), $id)->getStatusCode());
-        $item['id'] = 2;
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 2, 'items' => [$item]]), $id)->getStatusCode());
-        self::assertSame(1, $this->repository->find($id)['items'][0]['id']);
+        $body = ['generation'=>1,'placementGeneration'=>1,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['generation'] = $body['placementGeneration'] = 2;
+        $body['items'][0]['id'] = 2;
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        self::assertSame(1,$this->repository->find($id)['items'][0]['id']);
+    }
+
+    public function testGenericAdministrationRoutesAreGone(): void
+    {
+        $routes = [];
+        foreach ((new \ReflectionClass(BoMenusController::class))->getMethods() as $method) {
+            foreach ($method->getAttributes(\Symfony\Component\Routing\Attribute\Route::class) as $attribute) {
+                $routes[] = $attribute->getArguments()['name'] ?? null;
+            }
+        }
+        sort($routes);
+        self::assertSame(['languages','list','native_definitions','native_detail','native_save'],$routes);
+    }
+
+    public function testNativeDefinitionsAndActivationRequireIndependentPermissions(): void
+    {
+        $request = Request::create('/');
+        self::assertSame(403,$this->controller->nativeDefinitions($request)->getStatusCode());
+        $this->grants = ['list'];
+        $definitions = json_decode($this->controller->nativeDefinitions($request)->getContent(),true)['data'];
+        self::assertCount(6,$definitions['placements']);
+        self::assertFalse($definitions['canEdit']);
+        self::assertFalse($definitions['canToggle']);
+        self::assertSame(404,$this->controller->nativeDetail($request,'bo','shell.topbar')->getStatusCode());
+        self::assertSame(404,$this->controller->nativeDetail($request,'front','custom')->getStatusCode());
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'group','target'=>null,'labels'=>['en'=>'Help']];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'app','shell.main')->getStatusCode());
+        $this->grants = ['list','edit'];
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'app','shell.main')->getStatusCode());
+        $body['enabled'] = false;
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'app','shell.main')->getStatusCode());
+        $this->grants = ['list','edit','assign'];
+        $body['generation'] = $body['placementGeneration'] = 1;
+        $body['enabled'] = true;
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'app','shell.main')->getStatusCode());
+        self::assertSame(409,$this->controller->nativeSave(self::request($body),'app','shell.main')->getStatusCode());
+        $detail = json_decode($this->controller->nativeDetail($request,'app','shell.main')->getContent(),true)['data'];
+        self::assertTrue($detail['enabled']);
+        self::assertSame([$item],$detail['items']);
+    }
+
+    public function testNativeBoOnlyAcceptsNativeRoutesGroupsAndSeparators(): void
+    {
+        $this->grants = ['list','edit'];
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'native.settings','labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        $invalid = [
+            array_replace($item,['kind'=>'external','target'=>'https://example.test','labels'=>['en'=>'External']]),
+            array_replace($item,['kind'=>'page','target'=>str_repeat('a',32)]),
+            array_replace($item,['target'=>'native.unknown']),
+            array_replace($item,['labels'=>['en'=>'Renamed']]),
+        ];
+        foreach ($invalid as $entry) {
+            self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>[$entry]])),'bo','shell.sidebar')->getStatusCode());
+        }
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+        $body['generation'] = $body['placementGeneration'] = 1;
+        foreach ([[],[$item,array_replace($item,['id'=>2,'position'=>1])]] as $items) {
+            self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>$items])),'bo','shell.sidebar')->getStatusCode());
+        }
+        self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['enabled'=>false])),'bo','shell.sidebar')->getStatusCode());
+        $body['items'] = [array_replace($item,['parent'=>2]), ['id'=>2,'parent'=>null,'position'=>0,'kind'=>'group','target'=>null,'labels'=>['en'=>'Management']]];
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+    }
+
+    public function testNewBoPermissionIdentityCanBePositionedWithoutCentralRouteDeclaration(): void
+    {
+        $this->grants = ['list','edit'];
+        $definitions = json_decode($this->controller->nativeDefinitions(Request::create('/'))->getContent(),true)['data'];
+        self::assertContains('native.future_module',$definitions['boReferences']);
+        self::assertNotContains('native.technical_only',$definitions['boReferences']);
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'native.future_module','labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        foreach (['native.technical_only','native.absent'] as $target) {
+            self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>[array_replace($item,['target'=>$target])]])),'bo','shell.sidebar')->getStatusCode());
+        }
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'bo','shell.sidebar')->getStatusCode());
+        self::assertSame([$item],json_decode($this->controller->nativeDetail(Request::create('/'),'bo','shell.sidebar')->getContent(),true)['data']['items']);
+    }
+
+    public function testNativeFrontReordersExistingContentButDoesNotInventReferences(): void
+    {
+        $this->grants = ['list','edit'];
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'page','target'=>str_repeat('a',32),'labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.footer')->getStatusCode());
+        $id = $this->repository->create('front','shell.footer');
+        $this->repository->replaceTree($id,0,[$item]);
+        $this->placements->assign('front','shell.footer',$id,0);
+        $body['generation'] = $body['placementGeneration'] = 1;
+        $body['items'][0]['position'] = 2;
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.footer')->getStatusCode());
+        $body['generation'] = $body['placementGeneration'] = 2;
+        self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>[]])),'front','shell.footer')->getStatusCode());
+        $body['items'][0]['target'] = str_repeat('b',32);
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.footer')->getStatusCode());
     }
 
     public function testPublicResolutionHidesPrivateRoutesAndOrphanPages(): void
@@ -184,6 +298,7 @@ final class BoMenusControllerTest extends TestCase
             public function definitions(): iterable
             {
                 yield new NavigationPlacement('bo','sidebar','bo.menus.sidebar');
+                yield new NavigationPlacement('bo','shell.sidebar','bo.menus.sidebar');
                 yield new NavigationPlacement('app','sidebar','bo.menus.sidebar');
                 yield new NavigationRoute('bo','project.allowed','bo.project.allowed',authenticatedPath:'/allowed',boResource:'project',boAction:'list');
                 yield new NavigationRoute('bo','project.denied','bo.project.denied',authenticatedPath:'/denied',boResource:'project',boAction:'edit');
@@ -200,7 +315,7 @@ final class BoMenusControllerTest extends TestCase
         $placements = new PlacementRepository($this->connection,$catalogue);
         $gate = $this->createStub(BoAccessGate::class);
         $gate->method('check')->willReturnCallback(static fn (Request $request,string $resource,string $action) =>
-            $resource==='project' && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
+            in_array($resource,['project','future_module'],true) && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
         $identity = new class implements \SymSvel\Module\Auth\Identity\RequestPrincipalResolver {
             public function resolveRequest(Request $request,string $context,\DateTimeImmutable $now): ?\SymSvel\Module\Auth\Token\TokenSubject
             {
@@ -209,7 +324,7 @@ final class BoMenusControllerTest extends TestCase
             }
         };
         $presentation = new \SymSvel\Module\Menus\Navigation\ResolvedMenuPresentation($catalogue,new MenuProjection($catalogue),new ContentsPageLinks());
-        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate);
+        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate,$this->nativeReferences);
         $api = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver,$identity);
         $request = Request::create('/');
         self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
@@ -231,6 +346,19 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame([1,3],array_column($data['items'],'id'));
         self::assertSame(['/allowed'],array_column($data['items'][1]['block'],'href'));
         self::assertStringNotContainsString('project.denied',$response->getContent());
+        $native = $this->repository->create('bo','shell.sidebar');
+        $nativeItems = [];
+        foreach (['native.future_module','native.settings','native.technical_only','native.absent'] as $i=>$target) {
+            $nativeItems[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>'route','target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($native,0,$nativeItems);
+        $placements->assign('bo','shell.sidebar',$native,0);
+        $response = $api->bo($request,'fr','shell.sidebar');
+        self::assertSame(200,$response->getStatusCode());
+        $nativeData = json_decode($response->getContent(),true)['data']['items'];
+        self::assertSame(['native.future_module'],array_column($nativeData,'nativeKey'));
+        self::assertNull($nativeData[0]['href']);
+        self::assertStringNotContainsString('native.settings',$response->getContent());
         $app = $this->repository->create('app','runtime');
         $items = [];
         foreach (['project.account','project.public','project.undeclared'] as $i=>$target) {
@@ -243,6 +371,12 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame(['/account','/public'],array_column(json_decode($api->app($request,'fr','sidebar')->getContent(),true)['data']['items'],'href'));
         $public = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages);
         self::assertSame(['/public'],array_column($public->resolve('app','fr','sidebar'),'href'));
+        $nativeSlots = new NativeMenuSlots('https://app.example.test');
+        $fixed = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate,$this->nativeReferences,$nativeSlots);
+        self::assertNull($fixed->resolve($request,new \SymSvel\Module\Auth\Token\TokenSubject('app',7),'fr','shell.topbar'));
+        $fixedPublic = new PublicMenuResolver($catalogue,$placements,$this->repository,new MenuProjection($catalogue),new ContentsPageLinks(),$this->languages,$nativeSlots);
+        self::assertNull($fixedPublic->resolve('front','fr','shell.main'));
+        self::assertNull($fixedPublic->resolve('app','fr','shell.topbar'));
         $without = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver);
         self::assertSame(503,$without->app($request,'fr','sidebar')->getStatusCode());
     }

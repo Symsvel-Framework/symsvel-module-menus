@@ -22,11 +22,7 @@ final class NativeShellNavigationProviderTest extends TestCase
         self::assertNotNull($catalogue->placement('app','shell.topbar'));
         self::assertNotNull($catalogue->placement('front','shell.footer'));
         self::assertNull($catalogue->route('bo','native.users'));
-        $settings = $catalogue->route('bo','native.settings');
-        self::assertSame('/settings',$settings->authenticatedPath);
-        self::assertSame('settings',$settings->boResource);
-        self::assertSame('list',$settings->boAction);
-        self::assertNull($settings->publicPath);
+        self::assertNull($catalogue->route('bo','native.settings'));
         self::assertNull($catalogue->route('app','native.dashboard')->publicPath);
         self::assertSame('/privacy',$catalogue->route('front','native.privacy')->publicPath);
         self::assertSame('bo.menus.routes.privacy',$catalogue->route('front','native.privacy')->adminLabelKey);

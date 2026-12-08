@@ -48,6 +48,17 @@ final class MenuRepository
         return $query->executeQuery()->fetchAllAssociative();
     }
 
+    public function findByKey(string $scope, string $key): ?array
+    {
+        if (!in_array($scope, ['bo', 'app', 'front'], true) || !self::key($key)) {
+            throw new \InvalidArgumentException('menus.identity.invalid');
+        }
+        $id = $this->connection->fetchOne(
+            'SELECT id FROM symsvel_menus WHERE menu_scope = ? AND menu_key = ?', [$scope, $key],
+        );
+        return $id === false ? null : $this->find((string) $id);
+    }
+
     /** Single-statement snapshot so generation and entries cannot describe different writes. */
     public function find(string $id): ?array
     {
@@ -145,7 +156,7 @@ final class MenuRepository
                 throw new \InvalidArgumentException('menus.item.invalid');
             }
             foreach ($labels as $locale => $label) {
-                if (!is_string($locale) || strlen($locale) > 20 || !preg_match('/\A[a-z]{2,3}(?:-[a-z0-9]{2,8})*\z/D', $locale)
+                if (!is_string($locale) || strlen($locale) > 20 || !preg_match('/\A[a-z]{2,4}(?:-[a-z0-9]{2,8})*\z/D', $locale)
                     || !is_string($label) || strlen($label) > 255 || trim($label) === ''
                     || !preg_match('//u', $label) || preg_match('/[\x00-\x1f\x7f]/', $label)) {
                     throw new \InvalidArgumentException('menus.label.invalid');

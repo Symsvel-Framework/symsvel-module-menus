@@ -7,9 +7,13 @@
   import fr from '../../translations/menus/fr';
   import en from '../../translations/menus/en';
   import { renderTree, type RenderNode } from './public-tree';
-  let {locale,placement,label,actorId,revision=0,allowedPaths,fallback}: {locale:string;placement:string;label?:string;actorId:number;revision?:number;allowedPaths:readonly string[];fallback?:Snippet}=$props();
+  import { completeNativeSidebar, nativeSidebarWire, type NativeSidebarEntry } from './native-sidebar';
+  let {locale,placement,label,actorId,revision=0,allowedPaths,nativeEntries,fallback}: {locale:string;placement:string;label?:string;actorId:number;revision?:number;allowedPaths:readonly string[];nativeEntries?:readonly NativeSidebarEntry[];fallback?:Snippet}=$props();
   let raw=$state<unknown>([]);
-  const nodes=$derived(renderTree(raw,key=>generatedTranslation(locale,key),32,href=>allowedPaths.includes(href)));
+  // Hosts predating the native sidebar contract retain their existing behavior.
+  const native=$derived(nativeEntries?.filter(entry=>allowedPaths.includes(entry.path)));
+  const projected=$derived(renderTree(native===undefined?raw:nativeSidebarWire(raw,native),key=>generatedTranslation(locale,key),32,href=>allowedPaths.includes(href)));
+  const nodes=$derived(native===undefined||!projected.length?projected:completeNativeSidebar(projected,native));
   const navigationLabel=$derived(label??generatedTranslation(locale,'bo.menus.navigation')??(locale.toLowerCase().startsWith('fr')?fr.navigation:en.navigation));
   $effect(()=>{
     const requestedLocale=locale,requestedPlacement=placement;

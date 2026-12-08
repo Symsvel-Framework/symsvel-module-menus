@@ -6,6 +6,7 @@ namespace SymSvel\Module\Menus\Navigation;
 
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
+use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
 use SymSvel\Module\Menus\Persistence\MenuRepository;
 use SymSvel\Module\Menus\Persistence\PlacementRepository;
 
@@ -19,6 +20,7 @@ final readonly class PublicMenuResolver
         private MenuProjection $projection,
         private PublicPageLinks $pages,
         private LanguageCatalog $languages,
+        private ?NativeMenuSlots $nativeSlots = null,
     ) {}
 
     /** null: unknown placement or unavailable locale. Empty list: declared, unassigned/empty. */
@@ -28,6 +30,7 @@ final readonly class PublicMenuResolver
             || !in_array($locale, array_column($this->languages->publicLanguages(), 'iso_code'), true)) {
             return null;
         }
+        if ($this->nativeSlots !== null && !$this->nativeSlots->contains($scope,$placement)) return null;
         $assignment = $this->placements->find($scope, $placement);
         if ($assignment === null) {
             return null;

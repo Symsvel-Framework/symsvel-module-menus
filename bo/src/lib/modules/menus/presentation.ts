@@ -6,11 +6,7 @@ import type { Item } from './tree-editor';
 
 export const scopes = ['bo','app','front'] as const;
 export type Scope = typeof scopes[number];
-export type MenuRow = {id:string; menu_scope:Scope; menu_key:string; generation:number};
-export type MenuDetail = {id:string; scope:Scope; key:string; generation:number; items:Item[]};
 export type Definition = {scope:Scope; key:string; labelKey:string;adminLabelKey?:string|null};
-export type Placement = Definition & {assignment:{menu_id:string|null; generation:number}};
-export type Definitions = {placements:Placement[]; routes:Definition[]; blocks:Definition[]};
 export type Language = {iso_code:string; name:string};
 export type {Page} from './page-title';
 
@@ -22,6 +18,7 @@ export function label(language:string|null,key:string):string {
 }
 export function definitionLabel(language:string|null,definition:Definition):string {
   const key=definition.adminLabelKey??definition.labelKey;
+  if(key.startsWith('bo.menus.'))return label(language,key.slice('bo.menus.'.length));
   return key.startsWith('bo.') ? generatedTranslation(language,key) ?? definition.key : definition.key;
 }
 export function errorKey(error:unknown):string {
@@ -31,3 +28,7 @@ export function errorKey(error:unknown):string {
   }
   return 'errors.unavailable';
 }
+
+export type NativePlacement = Definition & {toggleable:boolean};
+export type NativeDetail = {scope:Scope;key:string;enabled:boolean;toggleable:boolean;generation:number;placementGeneration:number;legacyTopbar:boolean;items:Item[]};
+export type NativeDefinitions = {placements:NativePlacement[];routes:Definition[];blocks:Definition[];boReferences:string[];canEdit:boolean;canToggle:boolean};

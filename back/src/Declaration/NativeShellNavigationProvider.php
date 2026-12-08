@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace SymSvel\Module\Menus\Declaration;
 
 /**
- * Compatibility catalogue for the native shells and already installed native
- * BO modules. It declares references, not routes or permissions. Feature
- * providers may declare additional identities without modifying the host.
+ * Native public/App routes and shell placements. BO links are discovered by
+ * the BO host and checked against the installed ACL catalogue, never listed here.
+ * Retired placements are retained internally only for legacy detection.
  */
 final readonly class NativeShellNavigationProvider implements NavigationDefinitionProvider
 {
@@ -26,19 +26,6 @@ final readonly class NativeShellNavigationProvider implements NavigationDefiniti
             }
         }
 
-        // Match the existing native BO navigation.ts declarations; the actual
-        // host probe remains authoritative, including conditional availability.
-        foreach ([
-            'admins'=>'Admins', 'roles'=>'Roles', 'acls'=>'Acls',
-            'settings'=>'Settings', 'mails'=>'Mails', 'languages'=>'Languages',
-            'countries'=>'Countries', 'users'=>'Users', 'contents'=>'Contents',
-            'menus'=>'Menus',
-        ] as $slug=>$name) {
-            if (in_array('SymSvel\\Module\\'.$name.'\\'.$name.'Bundle', $this->bundles, true)) {
-                yield new NavigationRoute('bo', 'native.'.$slug, 'bo.'.$slug.'.title',
-                    authenticatedPath: '/'.$slug, boResource: $slug, boAction: 'list');
-            }
-        }
         foreach (['app','front'] as $scope) {
             yield new NavigationRoute($scope, 'native.home', $scope.'.menus.routes.home',
                 publicPath: '/', adminLabelKey: 'bo.menus.routes.home');
