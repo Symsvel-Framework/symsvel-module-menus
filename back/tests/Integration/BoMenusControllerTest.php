@@ -215,6 +215,7 @@ final class BoMenusControllerTest extends TestCase
         $body['items'][0]['position'] = 2;
         self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.footer')->getStatusCode());
         $body['generation'] = $body['placementGeneration'] = 2;
+        self::assertSame(400,$this->controller->nativeSave(self::request(array_replace($body,['items'=>[]])),'front','shell.footer')->getStatusCode());
         $body['items'][0]['target'] = str_repeat('b',32);
         self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.footer')->getStatusCode());
     }

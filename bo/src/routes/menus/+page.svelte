@@ -15,6 +15,7 @@
   let items=$state<Item[]>([]);
   let enabled=$state(true);
   let baseline=$state('');
+  let needsInitialSave=$state(false);
   let languages=$state<Language[]>([]);
   let scope=$state<Scope>('bo');
   let kind=$state<Kind>('group');
@@ -32,6 +33,7 @@
   const catalogue=$derived(editableBoCatalogue(declared,definitions.boReferences));
   const visibleScopes=$derived(scopes.filter(value=>definitions.placements.some(p=>p.scope===value)));
   const placements=$derived(definitions.placements.filter(value=>value.scope===scope));
+  const selectedPlacement=$derived(placements.find(p=>p.key===detail?.key));
   const dirty=$derived(detail!==null && JSON.stringify({items,enabled})!==baseline);
   const locked=$derived(busy||!definitions.canEdit);
   const kinds=$derived<Kind[]>(scope==='bo'?['group','separator']:['route','module','external','group','separator']);
@@ -50,8 +52,8 @@
     detail=result;
     enabled=result.enabled;
     items=result.scope==='bo'?reconcileBoEditor(result.items,catalogue):normalize(result.items);
-    // Initial native entries can be saved even before any explicit move.
-    baseline=JSON.stringify({items:normalize(result.items),enabled:result.enabled});
+    needsInitialSave=JSON.stringify(items)!==JSON.stringify(normalize(result.items));
+    baseline=JSON.stringify({items,enabled:result.enabled});
     kind='group';target='';newLabel='';
   }
   async function open(p:NativePlacement) {
@@ -80,7 +82,7 @@
     if(first)void run(()=>open(first));
   }
   async function save() {
-    if(!detail||locked&&!busy)return;
+    if(!detail||!definitions.canEdit)return;
     const result=(await boApi<{data:NativeDetail}>(endpoint(detail),{method:'PUT',body:JSON.stringify({generation:detail.generation,placementGeneration:detail.placementGeneration,enabled,items})})).data;
     apply(result);notice=true;
     window.dispatchEvent(new Event('symsvel:navigation-changed'));
@@ -166,7 +168,7 @@
     {/if}
     <AdminLanguageBar value={locale} {languages} onChange={chooseLanguage} disabled={busy}/>
     <section class="panel">
-      <h2>{definitionLabel($uiLanguage,placements.find(p=>p.key===detail?.key)!)}</h2>
+      <h2>{selectedPlacement?definitionLabel($uiLanguage,selectedPlacement):t('placements')}</h2>
       {#if scope==='bo'}<p>{t('nativeHint')}</p>{/if}
       {#if detail.toggleable}
         <label class="toggle"><input type="checkbox" bind:checked={enabled} disabled={locked||!definitions.canToggle}/> {t('enabled')}</label>
@@ -223,7 +225,7 @@
       </div>
       {#if scope!=='bo'}<small>{t('contentHint')}</small>{/if}
       {#if dirty}<p>{t('unsaved')}</p>{/if}
-      <div class="actions"><Button disabled={locked||!dirty} onclick={()=>run(save)}>{t('save')}</Button><Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button></div>
+      <div class="actions"><Button disabled={locked||(!dirty&&!needsInitialSave)} onclick={()=>run(save)}>{t('save')}</Button><Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button></div>
     </section>
   {/if}
 </div>

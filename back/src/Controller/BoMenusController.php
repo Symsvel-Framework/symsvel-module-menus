@@ -217,6 +217,15 @@ final readonly class BoMenusController
                 throw new \InvalidArgumentException();
             }
         }
+        if ($existing['scope'] !== 'bo') {
+            $next = array_column($items, null, 'id');
+            foreach ($existing['items'] as $entry) {
+                if ($entry['kind'] === 'page' && (($next[$entry['id']]['kind'] ?? null) !== 'page'
+                    || $next[$entry['id']]['target'] !== $entry['target'])) {
+                    throw new \InvalidArgumentException();
+                }
+            }
+        }
         if ($existing['scope'] === 'bo') {
             foreach ($existing['items'] as $entry) {
                 if ($entry['kind'] === 'route' && !isset($native[$entry['target']])) {
