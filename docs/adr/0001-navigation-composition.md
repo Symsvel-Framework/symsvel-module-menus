@@ -21,3 +21,12 @@ The existing BO navigation catalogue, ACL probes and alerts must be preserved. H
 ## Validation / Qualification
 
 Unit tests exercise tree invariants and deterministic traversal. This lot adds no schema, API, UI, native manifest integration or authorization changes. Four-database tests, assembled CI and user-approved local crash tests remain mandatory before release.
+
+
+## Revue du 8 décembre / December 8 review
+
+FR : la navigation native ne présente plus de catalogue de menus à créer. Le contrat d'administration est BO sidebar ; App sidebar, principal et footer ; Front principal et footer. BO est toujours disponible ; App/Front dépendent des origines runtime configurées par Setup. Le menu principal App utilise l'identité `shell.main` dans les deux contextes ; le raccordement des shells doit encore être qualifié. Les arbres restent propriétaires de Menus, un arbre par emplacement ; App seule peut désactiver un emplacement sans effacer son arbre. Une mutation compare les générations de l'arbre et de l'emplacement dans une transaction. Une lecture n'initialise pas de données. Le BO ne doit pas accepter de liens arbitraires ni perdre les entrées natives. Les références éditoriales et leur association restent dans Menus ; Contents les sélectionnera par un composant fourni par Menus, après validation utilisateur du chantier Menus.
+
+EN: native administration no longer exposes a user-created menu catalogue. The contract is BO sidebar; App sidebar, main and footer; Front main and footer. BO is always available; App/Front depend on Setup runtime origins. App main uses the `shell.main` identity in both contexts; host integration still requires qualification. Menus owns one tree per slot; only App may disable a slot without deleting its tree. Writes compare both tree and placement generations in one transaction. Reads never initialize data. BO must reject arbitrary links and preserve native entries. Menus owns editorial references and membership; Contents will use the component provided by Menus after user acceptance of Menus.
+
+Transition: retain the existing generic API and legacy shell declarations only on the working draft until the fixed-slot API and host consumers are replaced together. Never silently discard two distinct legacy trees. The old App topbar is retained until its transition is explicitly handled. This is not a stable-release migration or a completed UI.
