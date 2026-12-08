@@ -287,6 +287,7 @@ final class BoMenusControllerTest extends TestCase
             public function definitions(): iterable
             {
                 yield new NavigationPlacement('bo','sidebar','bo.menus.sidebar');
+                yield new NavigationPlacement('bo','shell.sidebar','bo.menus.sidebar');
                 yield new NavigationPlacement('app','sidebar','bo.menus.sidebar');
                 yield new NavigationRoute('bo','project.allowed','bo.project.allowed',authenticatedPath:'/allowed',boResource:'project',boAction:'list');
                 yield new NavigationRoute('bo','project.denied','bo.project.denied',authenticatedPath:'/denied',boResource:'project',boAction:'edit');
@@ -303,7 +304,7 @@ final class BoMenusControllerTest extends TestCase
         $placements = new PlacementRepository($this->connection,$catalogue);
         $gate = $this->createStub(BoAccessGate::class);
         $gate->method('check')->willReturnCallback(static fn (Request $request,string $resource,string $action) =>
-            $resource==='project' && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
+            in_array($resource,['project','future_module'],true) && $action==='list' ? new BoAccessDecision(200,7,'ROLE_ADMIN') : new BoAccessDecision(403));
         $identity = new class implements \SymSvel\Module\Auth\Identity\RequestPrincipalResolver {
             public function resolveRequest(Request $request,string $context,\DateTimeImmutable $now): ?\SymSvel\Module\Auth\Token\TokenSubject
             {
@@ -312,7 +313,7 @@ final class BoMenusControllerTest extends TestCase
             }
         };
         $presentation = new \SymSvel\Module\Menus\Navigation\ResolvedMenuPresentation($catalogue,new MenuProjection($catalogue),new ContentsPageLinks());
-        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate);
+        $resolver = new \SymSvel\Module\Menus\Navigation\AuthenticatedMenuResolver($catalogue,$placements,$this->repository,$presentation,$this->languages,$gate,$this->nativeReferences);
         $api = new \SymSvel\Module\Menus\Controller\AuthenticatedMenusController($resolver,$identity);
         $request = Request::create('/');
         self::assertSame(401,$api->bo($request,'fr','sidebar')->getStatusCode());
@@ -334,6 +335,19 @@ final class BoMenusControllerTest extends TestCase
         self::assertSame([1,3],array_column($data['items'],'id'));
         self::assertSame(['/allowed'],array_column($data['items'][1]['block'],'href'));
         self::assertStringNotContainsString('project.denied',$response->getContent());
+        $native = $this->repository->create('bo','shell.sidebar');
+        $nativeItems = [];
+        foreach (['native.future_module','native.settings','native.technical_only','native.absent'] as $i=>$target) {
+            $nativeItems[] = ['id'=>$i+1,'parent'=>null,'position'=>$i,'kind'=>'route','target'=>$target,'labels'=>[]];
+        }
+        $this->repository->replaceTree($native,0,$nativeItems);
+        $placements->assign('bo','shell.sidebar',$native,0);
+        $response = $api->bo($request,'fr','shell.sidebar');
+        self::assertSame(200,$response->getStatusCode());
+        $nativeData = json_decode($response->getContent(),true)['data']['items'];
+        self::assertSame(['native.future_module'],array_column($nativeData,'nativeKey'));
+        self::assertNull($nativeData[0]['href']);
+        self::assertStringNotContainsString('native.settings',$response->getContent());
         $app = $this->repository->create('app','runtime');
         $items = [];
         foreach (['project.account','project.public','project.undeclared'] as $i=>$target) {
