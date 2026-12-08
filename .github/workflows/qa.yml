@@ -100,7 +100,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled/package-lock.json
-      - run: node --test tests/svelte/tree-editor.test.mjs tests/svelte/public-tree.test.mjs tests/svelte/page-title.test.mjs tests/svelte/native-sidebar.test.mjs
+      - run: node --test tests/svelte/tree-editor.test.mjs tests/svelte/public-tree.test.mjs tests/svelte/page-title.test.mjs tests/svelte/native-sidebar.test.mjs tests/svelte/bo-editor.test.mjs
       - name: Assemble BO sources using native module paths
         run: |
           mkdir -p assembled/src/lib/modules/menus/routes assembled/src/lib/translations/menus assembled/src/routes/menus
