@@ -15,115 +15,30 @@ use SymSvel\Module\Menus\Declaration\NavigationCatalogue;
 use SymSvel\Module\Menus\Declaration\NativeMenuSlots;
 use SymSvel\Module\Menus\Declaration\NativeBoReferences;
 use SymSvel\Module\Menus\Persistence\NativeMenuStore;
-use SymSvel\Module\Menus\Persistence\MenuRepository;
-use SymSvel\Module\Menus\Persistence\PlacementRepository;
 
 #[Route('/apibo/menus', name: 'symsvel_menus_bo_')]
 final readonly class BoMenusController
 {
     public function __construct(
         private BoAccessGate $gate,
-        private MenuRepository $menus,
         private NavigationCatalogue $catalogue,
-        private PlacementRepository $placements,
         private LanguageCatalog $languages,
         private NativeMenuSlots $nativeSlots,
         private NativeMenuStore $nativeMenus,
         private NativeBoReferences $nativeBoReferences,
     ) {}
 
+    /** Existing native navigation.ts probe; no generic menu inventory. */
     #[Route('', name: 'list', methods: ['GET'])]
     public function index(Request $request): JsonResponse
     {
-        return $this->run($request, 'list', function () use ($request): array {
-            $query = $request->query->all();
-            $scope = $query['scope'] ?? null;
-            $after = $query['after'] ?? null;
-            if (($scope !== null && !is_string($scope)) || ($after !== null && !is_string($after))) {
-                throw new \InvalidArgumentException();
-            }
-            $rows = $this->menus->list($scope, $after);
-            foreach ($rows as &$row) {
-                $row['generation'] = (int) $row['generation'];
-            }
-            unset($row);
-            return $rows;
-        });
-    }
-
-    #[Route('/definitions', name: 'definitions', methods: ['GET'])]
-    public function definitions(Request $request): JsonResponse
-    {
-        return $this->run($request, 'list', function (): array {
-            $placements = [];
-            foreach ($this->catalogue->placements() as $placement) {
-                $placements[] = [
-                    'scope' => $placement->scope, 'key' => $placement->key, 'labelKey' => $placement->labelKey,
-                    'assignment' => $this->placements->find($placement->scope, $placement->key),
-                ];
-            }
-            return [
-                'placements' => $placements,
-                'routes' => array_values($this->catalogue->routes()),
-                'blocks' => array_values($this->catalogue->blocks()),
-            ];
-        });
+        return $this->run($request, 'list', static fn (): array => []);
     }
 
     #[Route('/languages', name: 'languages', methods: ['GET'])]
     public function languages(Request $request): JsonResponse
     {
         return $this->run($request, 'list', fn () => $this->languages->availableForAdministration());
-    }
-
-    #[Route('', name: 'create', methods: ['POST'])]
-    public function create(Request $request): JsonResponse
-    {
-        return $this->run($request, 'edit', function () use ($request): array {
-            $body = self::body($request, ['scope', 'key']);
-            if (!is_string($body['scope']) || !is_string($body['key'])) {
-                throw new \InvalidArgumentException();
-            }
-            return ['id' => $this->menus->create($body['scope'], $body['key'])];
-        }, 201);
-    }
-
-    #[Route('/{id<[a-f0-9]{32}>}', name: 'detail', methods: ['GET'])]
-    public function detail(Request $request, string $id): JsonResponse
-    {
-        return $this->run($request, 'list', fn () => $this->menus->find($id));
-    }
-
-    #[Route('/{id<[a-f0-9]{32}>}/tree', name: 'tree', methods: ['PUT'])]
-    public function replaceTree(Request $request, string $id): JsonResponse
-    {
-        return $this->run($request, 'edit', function () use ($request, $id): ?array {
-            $existing = $this->menus->find($id);
-            if ($existing === null) {
-                return null;
-            }
-            $body = self::body($request, ['generation', 'items']);
-            if (!is_int($body['generation']) || !is_array($body['items']) || !array_is_list($body['items'])) {
-                throw new \InvalidArgumentException();
-            }
-            $this->validateItems($existing, $body['items']);
-            return ['generation' => $this->menus->replaceTree($id, $body['generation'], $body['items'])];
-        });
-    }
-
-    #[Route('/placements/{scope<bo|app|front>}/{key<[a-z][a-z0-9_.-]*>}', name: 'assign', methods: ['PUT'])]
-    public function assign(Request $request, string $scope, string $key): JsonResponse
-    {
-        return $this->run($request, 'assign', function () use ($request, $scope, $key): ?array {
-            if ($this->catalogue->placement($scope, $key) === null) {
-                return null;
-            }
-            $body = self::body($request, ['generation', 'menu_id']);
-            if (!is_int($body['generation']) || ($body['menu_id'] !== null && !is_string($body['menu_id']))) {
-                throw new \InvalidArgumentException();
-            }
-            return ['generation' => $this->placements->assign($scope, $key, $body['menu_id'], $body['generation'])];
-        });
     }
 
     /** Fixed native slots; independent of the legacy generic catalogue. */
@@ -148,7 +63,7 @@ final readonly class BoMenusController
             return [
                 'placements' => $placements,
                 'routes' => array_values(array_filter($this->catalogue->routes(),
-                    static fn ($route) => isset($available[$route->scope]) && ($route->scope !== 'bo' || $route->authenticatedPath !== null))),
+                    static fn ($route) => isset($available[$route->scope]) && $route->scope !== 'bo')),
                 'blocks' => array_values(array_filter($this->catalogue->blocks(),
                     static fn ($block) => isset($available[$block->scope]) && $block->scope !== 'bo')),
                 'boReferences' => $this->nativeBoReferences->keys(),
@@ -185,7 +100,7 @@ final readonly class BoMenusController
                 if (!$grant->allowed()) return self::fail($grant->status);
                 if ($grant->actorId !== $decision->actorId) return self::fail(401);
             }
-            $this->validateItems($existing, $body['items'], true);
+            $this->validateItems($existing, $body['items']);
             $this->validateNativeItems($existing, $body['items']);
             return $this->nativeMenus->save($scope, $key, $body['generation'], $body['placementGeneration'],
                 $body['enabled'], $body['items']);
@@ -205,8 +120,7 @@ final readonly class BoMenusController
                 }
                 if ($item['kind'] === 'route') {
                     if ($item['labels'] !== [] || isset($native[$item['target']])) throw new \InvalidArgumentException();
-                    $route = $this->catalogue->route('bo', $item['target']);
-                    if ($this->nativeBoReferences->resource($item['target']) === null && $route?->authenticatedPath === null && ($previous === null || $previous['kind'] !== 'route'
+                    if ($this->nativeBoReferences->resource($item['target']) === null && ($previous === null || $previous['kind'] !== 'route'
                         || $previous['target'] !== $item['target'])) {
                         throw new \InvalidArgumentException();
                     }
@@ -235,7 +149,7 @@ final readonly class BoMenusController
         }
     }
 
-    private function validateItems(array $existing, array $items, bool $native = false): void
+    private function validateItems(array $existing, array $items): void
     {
         $available = array_fill_keys(array_column($this->languages->availableForAdministration(), 'iso_code'), true);
         $previous = array_column($existing['items'], null, 'id');
@@ -254,7 +168,7 @@ final readonly class BoMenusController
                 $definition = $item['kind'] === 'route'
                     ? $this->catalogue->route($existing['scope'], $item['target'])
                     : $this->catalogue->block($existing['scope'], $item['target']);
-                if ($definition === null && !$sameTarget && !($native && $existing['scope'] === 'bo'
+                if ($definition === null && !$sameTarget && !($existing['scope'] === 'bo'
                     && $item['kind'] === 'route' && $this->nativeBoReferences->resource($item['target']) !== null)) {
                     throw new \InvalidArgumentException();
                 }

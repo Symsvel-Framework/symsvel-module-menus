@@ -88,7 +88,7 @@ final class BoMenusControllerTest extends TestCase
                 yield new PermissionDefinition('technical_only','list','Technical',true);
             }
         }]));
-        $this->controller = new BoMenusController($gate, $this->repository, $catalogue, $this->placements, $languages, $slots, $native, $this->nativeReferences);
+        $this->controller = new BoMenusController($gate, $catalogue, $languages, $slots, $native, $this->nativeReferences);
     }
 
     protected function tearDown(): void
@@ -99,40 +99,50 @@ final class BoMenusControllerTest extends TestCase
 
     public function testIndependentPermissionsAndDeclaredReferences(): void
     {
-        $request = self::request(['scope' => 'front', 'key' => 'resources']);
-        self::assertSame(403, $this->controller->create($request)->getStatusCode());
-        $this->grants = ['edit', 'list'];
-        $created = $this->controller->create($request);
-        self::assertSame(201, $created->getStatusCode());
-        $id = json_decode($created->getContent(), true)['data']['id'];
-        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'missing.route', 'labels' => []];
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
-        $item['target'] = 'project.home';
-        $item['labels'] = ['de' => 'Start'];
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 0, 'items' => [$item]]), $id)->getStatusCode());
-        $item['labels'] = ['en' => 'Home'];
-        $save = self::request(['generation' => 0, 'items' => [$item]]);
-        self::assertSame(200, $this->controller->replaceTree($save, $id)->getStatusCode());
-        self::assertSame(409, $this->controller->replaceTree($save, $id)->getStatusCode());
-        $assign = self::request(['generation' => 0, 'menu_id' => $id]);
-        self::assertSame(403, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'missing.route','labels'=>[]];
+        $body = ['generation'=>0,'placementGeneration'=>0,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(403,$this->controller->index(Request::create('/'))->getStatusCode());
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $this->grants = ['edit','list'];
+        self::assertSame([],json_decode($this->controller->index(Request::create('/'))->getContent(),true)['data']);
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][0]['target'] = 'project.home';
+        $body['items'][0]['labels'] = ['de'=>'Start'];
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['items'][0]['labels'] = ['en'=>'Home'];
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        self::assertSame(409,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
         $this->grants = ['assign'];
-        self::assertSame(200, $this->controller->assign($assign, 'front', 'main')->getStatusCode());
-        self::assertSame(403, $this->controller->detail(Request::create('/'), $id)->getStatusCode());
-        self::assertSame($id, $this->placements->find('front', 'main')['menu_id']);
+        self::assertSame(403,$this->controller->nativeDetail(Request::create('/'),'front','shell.main')->getStatusCode());
+        self::assertSame(403,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
     }
 
     public function testExistingUnavailableReferenceCanBeReorderedWithoutReintroducingIt(): void
     {
-        $id = $this->repository->create('front', 'old');
-        $item = ['id' => 1, 'parent' => null, 'position' => 0, 'kind' => 'route', 'target' => 'removed.route', 'labels' => ['de' => 'Alt']];
-        $this->repository->replaceTree($id, 0, [$item]);
+        $id = $this->repository->create('front','shell.main');
+        $item = ['id'=>1,'parent'=>null,'position'=>0,'kind'=>'route','target'=>'removed.route','labels'=>['de'=>'Alt']];
+        $this->repository->replaceTree($id,0,[$item]);
+        $this->placements->assign('front','shell.main',$id,0);
         $this->grants = ['edit'];
         $item['position'] = 1;
-        self::assertSame(200, $this->controller->replaceTree(self::request(['generation' => 1, 'items' => [$item]]), $id)->getStatusCode());
-        $item['id'] = 2;
-        self::assertSame(400, $this->controller->replaceTree(self::request(['generation' => 2, 'items' => [$item]]), $id)->getStatusCode());
-        self::assertSame(1, $this->repository->find($id)['items'][0]['id']);
+        $body = ['generation'=>1,'placementGeneration'=>1,'enabled'=>true,'items'=>[$item]];
+        self::assertSame(200,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        $body['generation'] = $body['placementGeneration'] = 2;
+        $body['items'][0]['id'] = 2;
+        self::assertSame(400,$this->controller->nativeSave(self::request($body),'front','shell.main')->getStatusCode());
+        self::assertSame(1,$this->repository->find($id)['items'][0]['id']);
+    }
+
+    public function testGenericAdministrationRoutesAreGone(): void
+    {
+        $routes = [];
+        foreach ((new \ReflectionClass(BoMenusController::class))->getMethods() as $method) {
+            foreach ($method->getAttributes(\Symfony\Component\Routing\Attribute\Route::class) as $attribute) {
+                $routes[] = $attribute->newInstance()->getName();
+            }
+        }
+        sort($routes);
+        self::assertSame(['languages','list','native_definitions','native_detail','native_save'],$routes);
     }
 
     public function testNativeDefinitionsAndActivationRequireIndependentPermissions(): void

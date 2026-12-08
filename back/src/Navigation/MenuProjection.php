@@ -30,6 +30,7 @@ final readonly class MenuProjection
             if ($entry['parent'] !== null && !isset($candidates[$entry['parent']])) {
                 continue;
             }
+            if ($scope === 'bo' && $symbolicBo && !in_array($entry['kind'], ['route','group','separator'], true)) continue;
             $target = $entry['target'];
             if ($entry['kind'] === 'route' && ((!($scope === 'bo' && $symbolicBo) && $this->catalogue->route($scope, $target) === null) || ($allowedRoutes[$target] ?? false) !== true)) {
                 continue;

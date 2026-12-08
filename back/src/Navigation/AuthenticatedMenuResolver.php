@@ -74,11 +74,11 @@ final readonly class AuthenticatedMenuResolver
                 if ($decision->status === 401 || ($decision->allowed() && $decision->actorId !== $subject->id)) return null;
                 if ($decision->allowed()) {
                     // The client must match nativeKey to its installed, probed declaration.
-                    $paths[$key] = $route?->authenticatedPath;
+                    $paths[$key] = null;
                 }
                 continue;
             }
-            if ($route === null) {
+            if ($symbolic || $route === null) {
                 continue;
             }
             if ($scope === 'bo') {

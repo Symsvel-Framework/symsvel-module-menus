@@ -92,3 +92,5 @@ EN: select BO, App or Front (installed components only), then a fixed slot. BO: 
 
 
 FR : si une ancienne barre supérieure App distincte est détectée, le menu principal présente un avertissement. L'ancien arbre est conservé sans fusion automatique ; décider sa reprise avant la publication stable. EN: a distinct old App top bar triggers a warning in the main editor. The original tree is retained without automatic merging; reconcile before stable publication.
+
+FR : aucune création ni affectation arbitraire de menu n'est accessible par API. EN: arbitrary menu creation and assignment are no longer available through the API.

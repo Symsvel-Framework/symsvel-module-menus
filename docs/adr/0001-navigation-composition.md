@@ -33,3 +33,5 @@ Transition: retain the existing generic API and legacy shell declarations only o
 
 
 FR : les trois emplacements App sont raccordés sans quatrième emplacement. Si une ancienne affectation topbar non vide diffère de main, elle est conservée, signalée dans l'administration et non rendue. Aucune fusion automatique ; la reprise des données historiques reste une condition de qualification. EN: the three App slots are mounted without a fourth. A distinct nonempty legacy topbar assignment is retained, flagged in administration and not rendered. No automatic merge; historical data reconciliation remains a qualification gate.
+
+FR : les endpoints génériques ont été retirés ; le catalogue BO central est supprimé, les identités ACL symboliques sont résolues par les déclarations Svelte sondées. EN: generic endpoints and the central BO route list are removed; symbolic ACL identities resolve through probed Svelte declarations.
