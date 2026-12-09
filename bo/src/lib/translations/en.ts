@@ -44,6 +44,7 @@ export default {
   "loading": "Loading…",
   "unsaved": "Unsaved changes. Save or reload before switching menus.",
   "blockHint": "The module owns its internal entries; move the whole block.",
+  "untitled": "Untitled in this language",
   "missing": "Unavailable reference (retained)",
   "pagesUnavailable": "Page catalogue unavailable or empty.",
   "morePages": "Load more pages",

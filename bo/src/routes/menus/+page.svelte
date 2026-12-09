@@ -179,8 +179,11 @@
   function display(item:Item) {
     if(protectedEntry(item))return catalogue.get(item.target??'')?.label[interfaceCode]??item.target??t('missing');
     const def=(item.kind==='route'?definitions.routes:definitions.blocks).find(value=>value.scope===scope&&value.key===item.target);
-    const editorial=item.kind==='page'?pages.find(value=>value.id===item.target):undefined;
-    return item.labels[locale]||item.labels.en||(editorial?pageTitle(editorial,locale):def?definitionLabel($uiLanguage,def):item.target)||t('kinds.'+item.kind);
+    if(item.kind==='page'){
+      const editorial=pages.find(value=>value.id===item.target);
+      return item.labels[locale]||item.labels.en||(editorial?(pageTitle(editorial,locale)??t('untitled')):t('missing'));
+    }
+    return item.labels[locale]||item.labels.en||(def?definitionLabel($uiLanguage,def):item.target)||t('kinds.'+item.kind);
   }
   function updateLabel(item:Item,value:string) {
     if(protectedEntry(item)||locked)return;

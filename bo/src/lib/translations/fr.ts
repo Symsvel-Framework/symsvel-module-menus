@@ -44,6 +44,7 @@ export default {
   "loading": "Chargement…",
   "unsaved": "Modifications non enregistrées. Enregistrez ou rechargez avant de changer de menu.",
   "blockHint": "Le module gère les entrées internes ; déplacez le bloc entier.",
+  "untitled": "Sans titre dans cette langue",
   "missing": "Référence indisponible (conservée)",
   "pagesUnavailable": "Catalogue des pages inaccessible ou vide.",
   "morePages": "Charger plus de pages",
