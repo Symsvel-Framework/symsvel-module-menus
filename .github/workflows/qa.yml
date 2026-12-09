@@ -1,12 +1,160 @@
 name: QA
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [dev, main]
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-auth
+          ref: 1660aab99c5227440d06f97ef2d72d856db8f868
+          path: auth-contract
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: pdo_sqlite
+          coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: composer qa
+        env:
+          SYMSVEL_AUTH_CONTRACT_DIR: ${{ github.workspace }}/auth-contract/back/src
+
+  database-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [postgres, mysql, mariadb]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: symsvel_ci
+          POSTGRES_PASSWORD: symsvel_ci_only
+          POSTGRES_DB: symsvel_menus_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U symsvel_ci -d symsvel_menus_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: symsvel_ci_only
+          MYSQL_DATABASE: symsvel_menus_ci
+          MYSQL_USER: symsvel_ci
+          MYSQL_PASSWORD: symsvel_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psymsvel_ci_only"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: symsvel_ci_only
+          MARIADB_DATABASE: symsvel_menus_ci
+          MARIADB_USER: symsvel_ci
+          MARIADB_PASSWORD: symsvel_ci_only
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-auth
+          ref: 1660aab99c5227440d06f97ef2d72d856db8f868
+          path: auth-contract
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: Execute real database integration suite
+        env:
+          SYMSVEL_AUTH_CONTRACT_DIR: ${{ github.workspace }}/auth-contract/back/src
+          SYMSVEL_MENUS_TEST_ENGINE: ${{ matrix.engine }}
+          SYMSVEL_MENUS_TEST_PASSWORD: symsvel_ci_only
+        run: vendor/bin/phpunit -c back/phpunit.xml.dist --testsuite Integration
+
+  bo-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-bo
+          ref: dev
+          path: assembled
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: assembled/package-lock.json
+      - run: node --test tests/svelte/tree-editor.test.mjs tests/svelte/public-tree.test.mjs tests/svelte/page-title.test.mjs tests/svelte/native-sidebar.test.mjs tests/svelte/bo-editor.test.mjs tests/svelte/native-admin.test.mjs
+      - name: Assemble BO sources using native module paths
+        run: |
+          mkdir -p assembled/src/lib/modules/menus/routes assembled/src/lib/translations/menus assembled/src/routes/menus
+          cp bo/src/lib/modules/menus/*.ts bo/src/lib/modules/menus/*.svelte assembled/src/lib/modules/menus/
+          mkdir -p assembled/src/routes/menu-qualification
+          printf '<script lang="ts">import Outlet from "#lib/modules/menus/AuthenticatedMenuOutlet.svelte";</script>\n<Outlet locale="en" placement="sidebar" actorId={1} allowedPaths={[]} />\n' > assembled/src/routes/menu-qualification/+page.svelte
+          cp bo/src/lib/translations/*.ts assembled/src/lib/translations/menus/
+          cp -R bo/src/routes/menus assembled/src/lib/modules/menus/routes/
+          printf '<script lang="ts">import Page from "#lib/modules/menus/routes/menus/+page.svelte";</script>\n<Page />\n' > assembled/src/routes/menus/+page.svelte
+      - run: npm ci --no-audit --no-fund
+        working-directory: assembled
+      - run: npm run check
+        working-directory: assembled
+      - run: npm run build
+        working-directory: assembled
+        env:
+          PUBLIC_API_URL: https://api.example.test
+
+  public-svelte-integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [app, front]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-${{ matrix.scope }}
+          ref: dev
+          path: assembled
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: assembled/package-lock.json
+      - run: node --test tests/svelte/public-tree.test.mjs
+      - name: Assemble public menu and fixture route
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          mkdir -p assembled/src/lib/modules/menus assembled/src/lib/translations/menus assembled/src/routes/menu-qualification
+          cp "$SCOPE"/src/lib/modules/menus/* assembled/src/lib/modules/menus/
+          cp "$SCOPE"/src/lib/translations/*.ts assembled/src/lib/translations/menus/
+          if [ "$SCOPE" = app ]; then
+            mkdir -p assembled/src/routes/menu-auth-qualification
+            printf '<script lang="ts">import Outlet from "#lib/modules/menus/AuthenticatedMenuOutlet.svelte";</script>\n<Outlet locale="en" placement="sidebar" actorId={1} />\n' > assembled/src/routes/menu-auth-qualification/+page.svelte
+          fi
+          printf '<script lang="ts">import MenuOutlet from "#lib/modules/menus/MenuOutlet.svelte";</script>\n<MenuOutlet locale="en" placement="main" />\n' > assembled/src/routes/menu-qualification/+page.svelte
+      - run: npm ci --no-audit --no-fund
+        working-directory: assembled
+      - run: npm run check
+        working-directory: assembled
+      - run: npm run build
+        working-directory: assembled
+        env:
+          PUBLIC_API_URL: https://api.example.test

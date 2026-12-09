@@ -1,8 +1,15 @@
 {
     "schema": 1,
     "name": "Menus",
-    "dependencies": {},
-    "tables": [],
+    "dependencies": {
+        "acls": "*",
+        "languages": "*"
+    },
+    "tables": [
+        "symsvel_menus",
+        "symsvel_menu_items",
+        "symsvel_menu_placements"
+    ],
     "components": {
         "back": "back",
         "bo": "bo",
@@ -14,5 +21,10 @@
         "admin": "docs/admin",
         "user": "docs/user"
     },
-    "extensions": []
+    "extensions": [],
+    "manualTables": [
+        "symsvel_menus",
+        "symsvel_menu_items",
+        "symsvel_menu_placements"
+    ]
 }
