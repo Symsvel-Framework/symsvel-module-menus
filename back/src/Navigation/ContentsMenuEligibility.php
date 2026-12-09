@@ -15,6 +15,8 @@ final readonly class ContentsMenuEligibility implements EditorialMenuEligibility
     {
         if ($this->contents === null) return null;
         try {
+            // Earlier Contents versions provide only the scope restriction contract.
+            if (method_exists($this->contents, 'menuScopes')) return $this->contents->menuScopes($id);
             $settings = $this->contents->settings($id);
         } catch (\DomainException $exception) {
             if ($exception->getMessage() !== 'contents.locale.not_found') throw $exception;

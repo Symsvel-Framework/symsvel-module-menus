@@ -27,6 +27,7 @@ final class EditorialMenuMembershipTest extends TestCase
     private NativeMenuStore $store;
     private EditorialMenuMembership $service;
     private array $grants=[];
+    private EditorialMenuEligibility $eligibility;
     protected function setUp(): void
     {
         $this->db=DatabaseFixture::connect();
@@ -34,8 +35,10 @@ final class EditorialMenuMembershipTest extends TestCase
         $slots=new NativeMenuSlots('https://app.example.test','https://front.example.test');
         $this->store=new NativeMenuStore($this->db,new MenuRepository($this->db),new PlacementRepository($this->db,new NavigationCatalogue([new NativeShellNavigationProvider([])])),$slots);
         $eligibility=new class implements EditorialMenuEligibility {
-            public function scopes(string $id): ?array { return $id===EditorialMenuMembershipTest::identity()?['app'=>true,'front'=>false]:null; }
+            public bool $attached = false;
+            public function scopes(string $id): ?array { return $id===EditorialMenuMembershipTest::identity()?['app'=>!$this->attached,'front'=>false]:null; }
         };
+        $this->eligibility=$eligibility;
         $this->service=new EditorialMenuMembership($this->db,$slots,$this->store,$eligibility);
     }
     public static function identity(): string {return self::ID;}
@@ -89,6 +92,27 @@ final class EditorialMenuMembershipTest extends TestCase
         self::assertNull($this->service->read(str_repeat('b',32)));
         self::assertNull((new ContentsMenuEligibility())->scopes(self::ID));
     }
+    public function testAttachedArticleRetainsExistingPositionsButCannotAddLinks(): void
+    {
+        $saved=$this->service->replace(self::ID,self::selection($this->service->read(self::ID),['app:shell.main']));
+        $tree=$this->store->find('app','shell.main');
+        $this->eligibility->attached=true;
+        $attached=$this->service->read(self::ID);
+        foreach ($attached as $row) self::assertFalse($row['eligible']);
+        self::assertSame($attached,$this->service->replace(self::ID,self::selection($attached,['app:shell.main'])));
+        self::assertSame($tree,$this->store->find('app','shell.main'));
+        try {
+            $this->service->replace(self::ID,self::selection($attached,['app:shell.main','app:shell.footer']));
+            self::fail('New attached article membership accepted.');
+        } catch (\InvalidArgumentException) {}
+        self::assertSame($tree,$this->store->find('app','shell.main'));
+        $removed=$this->service->replace(self::ID,self::selection($attached,[]));
+        self::assertSame([],$this->store->find('app','shell.main')['items']);
+        $this->eligibility->attached=false;
+        $restored=$this->service->replace(self::ID,self::selection($this->service->read(self::ID),['app:shell.footer']));
+        self::assertCount(1,array_filter($restored,static fn(array $row):bool=>$row['selected']));
+    }
+
     public function testBothModulePermissionsRequired(): void
     {
         $gate=$this->createStub(BoAccessGate::class);
