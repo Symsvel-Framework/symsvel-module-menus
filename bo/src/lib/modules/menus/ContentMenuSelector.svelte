@@ -49,7 +49,7 @@
   }
 </script>
 
-<section class="content-menu-selector" aria-label={t('membership.title')}>
+<section class="content-menu-selector bo-stack" aria-label={t('membership.title')}>
   <h3>{t('membership.title')}</h3>
   <p>{t('membership.hint')}</p>
   {#if error}<Alert kind="error">{t(error)}</Alert>{/if}
@@ -58,7 +58,7 @@
   {:else if loadedId===contentId}
     {#each ['app','front'] as scope}
       {#if rows.some(row=>row.scope===scope)}
-        <fieldset disabled={disabled||busy}>
+        <fieldset class="bo-panel bo-stack bo-u-gap-2 bo-u-p-3" disabled={disabled||busy}>
           <legend>{t('scopes.'+scope)}</legend>
           {#each rows.filter(row=>row.scope===scope) as row (row.key)}
             <label>
@@ -73,7 +73,7 @@
       {/if}
     {/each}
     {#if !rows.length}<p>{t('noPlacements')}</p>{/if}
-    <div class="actions">
+    <div class="actions bo-cluster bo-u-gap-2">
       <Button disabled={disabled||busy||!dirty} onclick={save}>{t('membership.save')}</Button>
       <Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button>
     </div>
@@ -81,7 +81,5 @@
   {:else}<Button variant="secondary" onclick={reload}>{t('refresh')}</Button>{/if}
 </section>
 <style>
-  .content-menu-selector{display:grid;gap:.75rem}
-  fieldset{display:grid;gap:.5rem;border:1px solid var(--bo-border);border-radius:8px;padding:.75rem}
-  label,.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+  label {display:flex;align-items:center;gap:var(--bo-space-2);flex-wrap:wrap;}
 </style>

@@ -53,7 +53,7 @@
           {#if collapsible&&item.kind==='group'}
             {@const selected=containsActive(item.children)}
             {@const open=selected||expanded.includes(item.id)}
-            <button type="button" class="menu-group" aria-expanded={open} aria-disabled={selected||undefined} onclick={()=>{if(!selected)toggleGroup(item.id);}}>
+            <button type="button" class="menu-group bo-cluster bo-u-between bo-u-gap-2" aria-expanded={open} aria-disabled={selected||undefined} onclick={()=>{if(!selected)toggleGroup(item.id);}}>
               <span>{item.label}</span><span aria-hidden="true">{open?'▾':'▸'}</span>
             </button>
             {#if open}{@render entries(item.children)}{/if}
@@ -78,12 +78,12 @@
   {@render fallback()}
 {/if}
 <style>
-  .menu-outlet ul{list-style:none;padding-inline-start:2rem;margin:0}
+  .menu-outlet ul{list-style:none;padding-inline-start:var(--bo-space-8);margin:0}
   .menu-outlet > ul{padding:0}
-  .menu-outlet li{padding-block:0.25rem}
+  .menu-outlet li{padding-block:var(--bo-space-1)}
   .menu-outlet a{color:inherit;text-underline-offset:0.18em}
-  .menu-group{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;padding:.35rem 0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-align:start;cursor:pointer}
+  .menu-group{flex-wrap:nowrap;width:100%;padding:var(--bo-space-1-5) 0;background:none;border:0;color:inherit;font:inherit;font-weight:var(--bo-font-weight-medium);text-align:start;cursor:pointer}
   .menu-group[aria-disabled=true]{cursor:default}
-  .menu-outlet a[aria-current=page]{font-weight:700}
+  .menu-outlet a[aria-current=page]{font-weight:var(--bo-font-weight-bold)}
   .separator hr{border:0;border-top:1px solid currentColor;opacity:0.3}
 </style>

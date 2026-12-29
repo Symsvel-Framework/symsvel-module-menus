@@ -209,7 +209,7 @@
 </script>
 
 <svelte:head><title>{t('title')}</title></svelte:head>
-<div class="page">
+<div class="page bo-stack bo-u-gap-4">
   <header><h1>{t('title')}</h1><p>{t('intro')}</p></header>
   {#if error}<Alert kind="error">{t(error)}</Alert>{/if}
   {#if notice}<Alert kind="success">{t('saved')}</Alert>{/if}
@@ -217,32 +217,32 @@
     <p>{t(busy?'loading':'none')}</p>
     <Button variant="secondary" disabled={busy} onclick={reload}>{t('refresh')}</Button>
   {:else}
-    <div class="actions tabs" aria-label={t('scope')}>
+    <div class="actions tabs bo-cluster bo-u-gap-2" aria-label={t('scope')}>
       {#each visibleScopes as value}
         <Button variant={scope===value?'primary':'secondary'} aria-pressed={scope===value} disabled={busy||dirty} onclick={()=>changeScope(value)}>{t('scopes.'+value)}</Button>
       {/each}
     </div>
     {#if placements.length>1}
-      <div class="actions tabs" aria-label={t('placements')}>
+      <div class="actions tabs bo-cluster bo-u-gap-2" aria-label={t('placements')}>
         {#each placements as placement (placement.key)}
           <Button variant={detail.key===placement.key?'primary':'secondary'} aria-pressed={detail.key===placement.key} disabled={busy||dirty} onclick={()=>run(()=>open(placement))}>{definitionLabel($uiLanguage,placement)}</Button>
         {/each}
       </div>
     {/if}
     {#if definitions.multilingual}<AdminLanguageBar value={locale} {languages} onChange={chooseLanguage} disabled={busy}/>{/if}
-    <section class="panel">
+    <section class="panel bo-panel bo-stack bo-u-gap-4 bo-u-p-5">
       <h2>{selectedPlacement?definitionLabel($uiLanguage,selectedPlacement):t('placements')}</h2>
       {#if scope==='bo'}<p>{t('nativeHint')}</p>{/if}
       {#if detail.legacyTopbar}<Alert kind="info">{t('legacyTopbar')}</Alert>{/if}
       {#if detail.toggleable}
-        <label class="toggle"><input type="checkbox" bind:checked={enabled} disabled={locked||!definitions.canToggle}/> {t('enabled')}</label>
+        <label class="toggle bo-cluster bo-u-gap-2"><input type="checkbox" bind:checked={enabled} disabled={locked||!definitions.canToggle}/> {t('enabled')}</label>
         {#if !enabled}<p>{t('disabledHint')}</p>{/if}
       {/if}
       {#if items.some(item=>item.kind==='page'&&!pages.some(page=>page.id===item.target))}
         {#if pagesUnavailable}<small>{t('pagesUnavailable')}</small>{/if}
         {#if pageCursor}<Button variant="secondary" disabled={busy} onclick={()=>run(()=>loadPages(pageCursor))}>{t('morePages')}</Button>{/if}
       {/if}
-      <div class="entry">
+      <div class="entry bo-cluster bo-u-between">
         <label>{t('kind')} <select bind:value={kind} disabled={locked} onchange={()=>{target='';newLabel='';}}>{#each kinds as value}<option {value}>{t('kinds.'+value)}</option>{/each}</select></label>
         {#if kind==='route'||kind==='module'}
           <label>{t('target')} <select bind:value={target} disabled={locked}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
@@ -254,25 +254,25 @@
       </div>
       <small>{t('rowDragHint')}</small>
       {#if dragging!==null&&!pointerDrag}
-        <div class="actions">
+        <div class="actions bo-cluster">
           <button type="button" class="drop-target" onclick={()=>commitDrop(null,'root')}>{t('dropRoot')}</button>
           <button type="button" onclick={clearDrag}>{t('dragCancel')}</button>
         </div>
       {/if}
       {#each items as item (item.id)}
-        <div class="tree-row" role="group" aria-label={display(item)}
+        <div class="tree-row bo-panel bo-u-p-3" role="group" aria-label={display(item)}
           class:drag-source={pointerDrag&&dragging===item.id}
           class:drop-before={dropPreview?.id===item.id&&dropPreview.mode==='before'}
           class:drop-after={dropPreview?.id===item.id&&dropPreview.mode==='after'}
           class:drop-inside={dropPreview?.id===item.id&&dropPreview.mode==='inside'}
           ondragover={event=>previewRow(event,item.id)} ondragleave={leaveTarget} ondrop={event=>dropRow(event,item.id)}
           style:margin-left={Math.min(depth(items,item.id),4)*32+'px'}>
-          <div class="actions">
+          <div class="actions bo-cluster">
             <button type="button" class="drag-handle" draggable={!locked} disabled={locked} aria-label={t('drag')+' : '+display(item)} aria-pressed={dragging===item.id} title={t('drag')} ondragstart={event=>beginDrag(event,item.id)} ondragend={clearDrag} onclick={()=>selectDrag(item.id)}><span aria-hidden="true">⠿</span></button>
             <strong>{display(item)}</strong><small>{t('kinds.'+item.kind)}</small>
             <Button variant="secondary" disabled={locked||!removable(item)} onclick={()=>items=remove(items,item.id)}>{t('remove')}</Button>
           </div>
-          <div class="actions">
+          <div class="actions bo-cluster">
             {#if item.kind!=='group'&&item.kind!=='separator'}<label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
               <option value={0}>{t('root')}</option>
               {#each parents(items,item.id) as parent (parent.id)}<option value={parent.id}>{display(parent)} (#{parent.id})</option>{/each}
@@ -280,7 +280,7 @@
             {#if item.kind!=='separator'&&!protectedEntry(item)}<label>{t('label')} <input value={item.labels[locale]??''} maxlength="255" disabled={locked||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
           </div>
           {#if dragging!==null&&!pointerDrag}
-            <div class="actions">
+            <div class="actions bo-cluster">
               {#each dropModes as [mode, text]}
                 {#if canDrop(items,dragging,item.id,mode)}
                   <button type="button" class="drop-target" aria-label={t(text)+' : '+display(item)} onclick={()=>commitDrop(item.id,mode)}>{t(text)}</button>
@@ -302,28 +302,25 @@
 
       {#if scope!=='bo'}<small>{t('contentHint')}</small>{/if}
       {#if dirty}<p>{t('unsaved')}</p>{/if}
-      <div class="actions"><Button disabled={locked||(!dirty&&!needsInitialSave)} onclick={()=>run(save)}>{t('save')}</Button><Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button></div>
+      <div class="actions bo-cluster"><Button disabled={locked||(!dirty&&!needsInitialSave)} onclick={()=>run(save)}>{t('save')}</Button><Button variant="secondary" disabled={busy} onclick={reload}>{t('reload')}</Button></div>
     </section>
   {/if}
 </div>
 
 <style>
-  .page { display:grid; gap:1rem; max-width:1100px; margin:auto; }
-  .panel { display:grid; gap:1rem; padding:1.25rem; border:1px solid var(--bo-border); border-radius:14px; background:var(--bo-surface); }
-  .actions,.entry { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem; }
-  .entry { justify-content:space-between; border-bottom:1px solid var(--bo-border); padding-bottom:0.75rem; }
-  .drag-handle { cursor:grab; font-size:1.6rem; line-height:1; padding:0.35rem 0.6rem; touch-action:manipulation; }
+  .page { max-width:1100px; margin:auto; }
+  .entry { border-bottom:1px solid var(--bo-border); padding-bottom:var(--bo-space-3); }
+  .drag-handle { cursor:grab; font-size:1.6rem; line-height:1; padding:var(--bo-space-1-5) var(--bo-space-2-5); touch-action:manipulation; }
   .drag-handle:active { cursor:grabbing; }
   .drag-handle:disabled { cursor:default; }
-  .drop-target { border:1px dashed currentColor; padding:0.4rem; border-radius:6px; }
-  .tree-row { display:grid; gap:0.5rem; border:1px solid var(--bo-border); padding:0.75rem; border-radius:8px; overflow-wrap:anywhere; }
-  .tree-row.drag-source { opacity:0.55; }
-  .drop-before { box-shadow:inset 0 3px 0 var(--bo-primary,#087d92); }
-  .drop-after { box-shadow:inset 0 -3px 0 var(--bo-primary,#087d92); }
-  .drop-inside { box-shadow:inset 0 0 0 3px var(--bo-primary,#087d92); }
-  .root-drop { padding:0.6rem; border:1px dashed var(--bo-border); border-radius:8px; text-align:center; }
-  .tabs { gap:0.5rem; }
-  .toggle { display:flex; align-items:center; gap:0.5rem; }
-  label { display:grid; gap:0.3rem; }
-  input,select { padding:0.5rem; border:1px solid var(--bo-border); border-radius:6px; background:var(--bo-surface); color:var(--bo-text); min-width:0; max-width:100%; }
+  .drop-target { border:1px dashed currentColor; padding:var(--bo-space-1-5); border-radius:var(--bo-radius-control); }
+  .tree-row { display:grid; gap:var(--bo-space-2); overflow-wrap:anywhere; }
+  .tree-row.drag-source { opacity:var(--bo-disabled-opacity); }
+  .drop-before { box-shadow:inset 0 3px 0 var(--bo-primary); }
+  .drop-after { box-shadow:inset 0 -3px 0 var(--bo-primary); }
+  .drop-inside { box-shadow:inset 0 0 0 3px var(--bo-primary); }
+  .root-drop { padding:var(--bo-space-2-5); border:1px dashed var(--bo-border); border-radius:var(--bo-radius-surface); text-align:center; }
+  label { display:grid; gap:var(--bo-space-1-25); }
+  input:not([type='checkbox']),select { padding:var(--bo-space-2); border:1px solid var(--bo-border); border-radius:var(--bo-radius-control); background:var(--bo-input); color:var(--bo-text); min-height:var(--bo-control-height); min-width:0; max-width:100%; }
+  input:focus-visible,select:focus-visible {outline:var(--bo-focus-width) solid var(--bo-focus);outline-offset:var(--bo-focus-offset);}
 </style>
