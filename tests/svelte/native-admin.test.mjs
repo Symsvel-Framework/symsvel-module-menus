@@ -36,7 +36,7 @@ test('editorial metadata reuses the bounded Contents catalogue without editing c
 test('native editor uses a root-only group model, drag handles and actual multilingual setting',()=>{
   assert.match(source,/\{#if definitions\.multilingual\}<AdminLanguageBar/);
   assert.match(source,/const primary=languages\.find\(l=>l\.primary\)/);
-  assert.match(source,/\{#if item\.kind!=='group'&&item\.kind!=='separator'\}<label>/);
+  assert.match(source,/\{#if item\.kind!=='group'&&item\.kind!=='separator'\}<label class="bo-label">/);
   assert.ok(source.indexOf('<div class="entry bo-cluster bo-u-between">')<source.indexOf('{#each items as item'));
   assert.match(source,/class="drag-handle" draggable=/);
   assert.doesNotMatch(source,/onclick=\{\(\)=>items=move/);
@@ -53,7 +53,9 @@ test('native row drops retain stable geometry and keyboard destinations are sepa
 
 test('native BO editor composes the host panels and controls without a local palette',()=>{
   assert.match(source,/class="panel bo-panel bo-stack bo-u-gap-4 bo-u-p-5"/);
-  assert.match(source,/min-height:var\(--bo-control-height\)/);
-  assert.match(source,/outline:var\(--bo-focus-width\) solid var\(--bo-focus\)/);
+  assert.match(source,/<input\s+class="bo-control"/);
+  assert.match(source,/<select\s+class="bo-control"/);
+  assert.match(source,/<input\s+type="checkbox"/);
+  assert.doesNotMatch(source.split('<style>')[1],/min-height:var\(--bo-control-height\)/);
   assert.doesNotMatch(source.split('<style>')[1],/#[0-9a-f]{3,8}\b/i);
 });

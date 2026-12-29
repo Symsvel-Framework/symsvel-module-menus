@@ -58,10 +58,10 @@
   {:else if loadedId===contentId}
     {#each ['app','front'] as scope}
       {#if rows.some(row=>row.scope===scope)}
-        <fieldset class="bo-panel bo-stack bo-u-gap-2 bo-u-p-3" disabled={disabled||busy}>
+        <fieldset class="bo-panel bo-fieldset bo-stack bo-u-gap-2 bo-u-p-3" disabled={disabled||busy}>
           <legend>{t('scopes.'+scope)}</legend>
           {#each rows.filter(row=>row.scope===scope) as row (row.key)}
-            <label>
+            <label class="bo-cluster bo-u-gap-2">
               <input type="checkbox" checked={row.selected} disabled={!row.eligible&&!row.selected}
                 onchange={event=>{rows=rows.map(item=>item.scope===row.scope&&item.key===row.key?{...item,selected:event.currentTarget.checked}:item);}}/>
               {t('slots.'+row.key.split('.')[1])}
@@ -80,6 +80,3 @@
   {:else if busy}<p role="status">{t('loading')}</p>
   {:else}<Button variant="secondary" onclick={reload}>{t('refresh')}</Button>{/if}
 </section>
-<style>
-  label {display:flex;align-items:center;gap:var(--bo-space-2);flex-wrap:wrap;}
-</style>
