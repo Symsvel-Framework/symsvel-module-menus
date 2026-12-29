@@ -166,3 +166,9 @@ FR : les entrées éditoriales sans libellé personnalisé utilisent le titre ex
 FR : L'éditeur de navigation et le sélecteur de contenus réutilisent panneaux, groupes d'actions et tokens de champs natifs ; les cibles et indicateurs de glisser-déposer restent spécifiques à Menus. Aucun changement de logique métier ni de libellés. Utiliser le BO natif mis à jour avant la synchronisation du module (`symsvel update bo`, puis `symsvel update`). CI d'assemblage et CT visuels clair/sombre et responsive requis.
 
 EN: The navigation editor and content selector reuse native panels, action groups and form tokens; drag-and-drop targets and indicators remain owned by Menus. No business logic or UI text changes. Update the native BO before synchronizing the module (`symsvel update bo`, then `symsvel update`). Assembly CI and light/dark responsive visual crash tests are required.
+
+## Design System BO — formulaires / forms (29/12/2026)
+
+FR : L’édition des menus utilise `bo-label` et `bo-control` ; les associations de contenu utilisent `bo-fieldset` et `bo-cluster`. Glisser-déposer, groupes et cases à cocher conservent leurs comportements. Les styles génériques sont fournis par le BO `dev`. API, validation métier et traductions FR/EN inchangées.
+
+EN: Menu editing uses `bo-label` and `bo-control`; content associations use `bo-fieldset` and `bo-cluster`. Drag and drop, groups and checkboxes retain their behaviour. The generic styles are supplied by the BO `dev` host. APIs, business validation and FR/EN dictionaries are unchanged.

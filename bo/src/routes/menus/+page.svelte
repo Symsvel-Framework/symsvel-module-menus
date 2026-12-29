@@ -243,13 +243,13 @@
         {#if pageCursor}<Button variant="secondary" disabled={busy} onclick={()=>run(()=>loadPages(pageCursor))}>{t('morePages')}</Button>{/if}
       {/if}
       <div class="entry bo-cluster bo-u-between">
-        <label>{t('kind')} <select bind:value={kind} disabled={locked} onchange={()=>{target='';newLabel='';}}>{#each kinds as value}<option {value}>{t('kinds.'+value)}</option>{/each}</select></label>
+        <label class="bo-label">{t('kind')} <select class="bo-control" bind:value={kind} disabled={locked} onchange={()=>{target='';newLabel='';}}>{#each kinds as value}<option {value}>{t('kinds.'+value)}</option>{/each}</select></label>
         {#if kind==='route'||kind==='module'}
-          <label>{t('target')} <select bind:value={target} disabled={locked}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
+          <label class="bo-label">{t('target')} <select class="bo-control" bind:value={target} disabled={locked}><option value="">{t('choose')}</option>{#each availableTargets as value (value.key)}<option value={value.key}>{definitionLabel($uiLanguage,value)}</option>{/each}</select></label>
         {:else if kind==='external'}
-          <label>{t('target')} <input type="url" bind:value={target} maxlength="2048" disabled={locked}/></label>
+          <label class="bo-label">{t('target')} <input class="bo-control" type="url" bind:value={target} maxlength="2048" disabled={locked}/></label>
         {/if}
-        {#if kind!=='separator'}<label>{t('label')} <input bind:value={newLabel} maxlength="255" disabled={locked||!locale}/></label>{/if}
+        {#if kind!=='separator'}<label class="bo-label">{t('label')} <input class="bo-control" bind:value={newLabel} maxlength="255" disabled={locked||!locale}/></label>{/if}
         <Button disabled={locked||!validNew()} onclick={add}>{t('add')}</Button>
       </div>
       <small>{t('rowDragHint')}</small>
@@ -273,11 +273,11 @@
             <Button variant="secondary" disabled={locked||!removable(item)} onclick={()=>items=remove(items,item.id)}>{t('remove')}</Button>
           </div>
           <div class="actions bo-cluster">
-            {#if item.kind!=='group'&&item.kind!=='separator'}<label>{t('parent')} <select value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
+            {#if item.kind!=='group'&&item.kind!=='separator'}<label class="bo-label">{t('parent')} <select class="bo-control" value={item.parent??0} disabled={locked} onchange={event=>items=reparent(items,item.id,Number(event.currentTarget.value)||null)}>
               <option value={0}>{t('root')}</option>
               {#each parents(items,item.id) as parent (parent.id)}<option value={parent.id}>{display(parent)} (#{parent.id})</option>{/each}
             </select></label>{/if}
-            {#if item.kind!=='separator'&&!protectedEntry(item)}<label>{t('label')} <input value={item.labels[locale]??''} maxlength="255" disabled={locked||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
+            {#if item.kind!=='separator'&&!protectedEntry(item)}<label class="bo-label">{t('label')} <input class="bo-control" value={item.labels[locale]??''} maxlength="255" disabled={locked||!locale} oninput={event=>updateLabel(item,event.currentTarget.value)}/></label>{/if}
           </div>
           {#if dragging!==null&&!pointerDrag}
             <div class="actions bo-cluster">
@@ -321,6 +321,4 @@
   .drop-inside { box-shadow:inset 0 0 0 3px var(--bo-primary); }
   .root-drop { padding:var(--bo-space-2-5); border:1px dashed var(--bo-border); border-radius:var(--bo-radius-surface); text-align:center; }
   label { display:grid; gap:var(--bo-space-1-25); }
-  input:not([type='checkbox']),select { padding:var(--bo-space-2); border:1px solid var(--bo-border); border-radius:var(--bo-radius-control); background:var(--bo-input); color:var(--bo-text); min-height:var(--bo-control-height); min-width:0; max-width:100%; }
-  input:focus-visible,select:focus-visible {outline:var(--bo-focus-width) solid var(--bo-focus);outline-offset:var(--bo-focus-offset);}
 </style>
